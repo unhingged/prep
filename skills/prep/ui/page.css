@@ -1,0 +1,22 @@
+/* prep page mode: the few rules that touch the document itself (the review layer lives in a shadow root) */
+html.prep-rail { padding-right: 64px !important; }
+html.prep-rail.prep-drawer { padding-right: 400px !important; }
+html.prep-docked { padding-bottom: 220px !important; } /* room for the last parts above the docked bar */
+html.prep-live [data-prep] { cursor: pointer; }
+html.prep-picking [data-prep] { cursor: copy !important; } /* ⌘ or ⇧ held: a click adds parts */
+[data-prep-off] { opacity: .3 !important; filter: grayscale(1) !important; }
+[data-prep-off] [data-prep-off] { opacity: 1 !important; filter: none !important; }
+html.prep-hide [data-prep-off] { display: none !important; }
+/* words: the browser's own selection is off; prep paints its own (as in vot) */
+html.prep-live body, html.prep-live body * { -webkit-user-select: none !important; user-select: none !important; }
+::highlight(prep-note) { background-color: rgba(255, 196, 0, .34); }
+::highlight(prep-remote) { background-color: rgba(45, 212, 191, .3); } /* a comment from the synced copy */
+::highlight(prep-hov) { background-color: rgba(255, 196, 0, .62); }
+::highlight(prep-sel) { background-color: #4f6ef7; color: #fff; }
+/* what Claude changed: added words painted green, removed ones struck through in red (their text lives in CSS) */
+::highlight(prep-ins) { background-color: rgba(22, 163, 74, .2); text-decoration: underline 1.5px rgba(22, 163, 74, .7); text-underline-offset: 2px; }
+prep-del { display: inline !important; }
+prep-del::before { content: attr(data-t); font: inherit; color: #b42318; background: rgba(220, 38, 38, .1); text-decoration: line-through 1.5px;
+  border-radius: 2px; padding: 0 2px; margin-right: .3em; white-space: normal; }
+/* in the zoom, dragging across an image marks an area of it */
+html.prep-live prep-zoom img, html.prep-live prep-zoom svg, html.prep-live prep-zoom canvas { cursor: crosshair !important; }

@@ -1,0 +1,16 @@
+{
+  "name": "unhingged-prep",
+  "owner": {
+    "name": "unhingged"
+  },
+  "description": "Document review for Claude Code: mark up a document part by part, Claude reworks what you marked.",
+  "plugins": [
+    {
+      "name": "prep",
+      "source": ".",
+      "description": "Review a document, email or any text part by part in its own window: turn parts off, comment on whole parts or selected words, and Claude reworks only what you marked.",
+      "license": "MIT",
+      "keywords": ["documents", "email", "pdf", "docx", "review", "editing", "mcp-app"]
+    }
+  ]
+}

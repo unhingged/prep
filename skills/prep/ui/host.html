@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>prep</title>
+<style>
+:root {
+  --bg: #18181c; --bg2: #1f1f23; --hi: rgba(255, 255, 255, .06); --ink: #ececf1; --soft: #c4c4cf; --muted: #8e8e99; --dim: #6d6d78;
+  --line: rgba(255, 255, 255, .08); --ac: #7c9cff; --ac-ink: #0c0f1d; --red: #f87171; --amber: #fbbf24; --green: #4ade80;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--ui); -webkit-font-smoothing: antialiased; overflow: hidden; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+kbd { font: 500 10.5px/1 var(--mono); color: var(--muted); background: rgba(255, 255, 255, .07); border-radius: 4px; padding: 2px 5px; }
+svg { width: 16px; height: 16px; flex: none; }
+.app { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100vh; } /* no wider than the window, however many cards */
+main { position: relative; min-height: 0; background: #e9e8e4; }
+main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* the documents, a strip along the bottom that closes */
+.dock { background: var(--bg); border-top: 1px solid var(--line); }
+.dock-h { display: flex; align-items: center; gap: 10px; padding: 8px 10px 2px 14px; font-size: 12px; color: var(--muted); }
+.dock-h b { color: var(--ink); font-size: 13px; font-weight: 600; }
+.dock-h .bell { margin-left: auto; }
+.dock-h .bell.off { color: var(--dim); }
+/* how the cards are grouped: by project, by prep, or not at all */
+.seg { display: flex; gap: 2px; background: rgba(255, 255, 255, .05); border-radius: 8px; padding: 2px; }
+.seg button { all: unset; padding: 3px 9px; border-radius: 6px; font-size: 11.5px; color: #a1a1ad; cursor: pointer; }
+.seg button.on { background: rgba(255, 255, 255, .1); color: #fff; font-weight: 600; }
+/* a shortcut on the corner of its button */
+.key { position: absolute; right: -3px; bottom: -3px; font: 600 8.5px/1 var(--mono); color: #a1a1ad; background: #26262c;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 4px; padding: 2px 3px; pointer-events: none; }
+.doc .key { right: 4px; bottom: auto; top: 4px; }
+.doc .key:empty { display: none; }
+.tab .key { right: -4px; bottom: -4px; }
+.ib { all: unset; position: relative; width: 28px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #a1a1ad; cursor: pointer; }
+.ib:hover { background: var(--hi); color: var(--ink); }
+.strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 10px 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+/* more cards past an edge: it fades out there */
+.strip.l { mask-image: linear-gradient(to right, transparent, #000 48px); }
+.strip.r { mask-image: linear-gradient(to left, transparent, #000 48px); }
+.strip.l.r { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.doc { position: relative; flex: none; width: 188px; display: grid; gap: 6px; align-content: start; padding: 7px; border-radius: 10px; cursor: pointer; outline: none; }
+.doc:hover, .doc:focus-visible { background: var(--hi); }
+.doc.on { background: rgba(124, 156, 255, .13); box-shadow: inset 0 0 0 1.5px rgba(124, 156, 255, .55); }
+.doc.working .thumb, .doc.idle .thumb { opacity: .55; }
+.thumb { position: relative; height: 96px; border-radius: 6px; overflow: hidden; background: #e9e8e4; }
+.thumb iframe { position: absolute; left: 0; top: 0; width: 880px; height: 480px; border: 0; transform: scale(.198); transform-origin: 0 0; pointer-events: none; }
+.thumb .no { position: absolute; right: 5px; bottom: 5px; pointer-events: none; font: 700 10px/1 var(--mono); color: #fff; background: rgba(24, 24, 28, .8); border-radius: 4px; padding: 3px 5px; }
+.dt { display: grid; gap: 1px; min-width: 0; }
+.dt b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt span { display: flex; gap: 7px; align-items: center; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c { display: inline-flex; gap: 3px; align-items: center; color: var(--soft); }
+.c i { width: 6px; height: 6px; border-radius: 50%; }
+.c.r i { background: var(--red); } .c.a i { background: var(--amber); } .c.g i { background: var(--green); } .c.s i { background: #c4b5fd; }
+.dt .m em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c { flex: none; }
+.c i { flex: none; }
+.st { font-size: 11px; color: var(--ac); }
+.st.idle { color: var(--muted); }
+.tab { all: unset; box-sizing: border-box; position: fixed; left: 14px; bottom: 14px; z-index: 5; display: flex; gap: 8px; align-items: center; background: rgba(24, 24, 28, .95);
+  color: var(--soft); border-radius: 999px; padding: 7px 12px 7px 10px; font-size: 12.5px; cursor: pointer; box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
+.tab:hover { color: #fff; }
+.tab b { color: #fff; font-weight: 600; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the documents of one project (or prep): a name over them, closed into a stack on a click */
+.grp { flex: none; display: grid; grid-template-rows: auto auto; align-content: start; }
+.grp + .grp { border-left: 1px solid var(--line); padding-left: 10px; }
+.gh { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 2px; font-size: 12px; color: var(--soft); min-width: 0; }
+.gh .tw { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 6px; padding: 3px 5px 3px 3px; min-width: 0; }
+.gh .tw:hover { background: var(--hi); color: #fff; }
+.gh .tw svg { width: 14px; height: 14px; color: var(--muted); }
+.gh .tw .chev { width: 12px; height: 12px; transition: transform .15s; }
+.grp.closed .gh .tw .chev { transform: rotate(-90deg); }
+.gh b { font-weight: 600; color: var(--ink); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.gh i { font-style: normal; color: var(--muted); font-size: 11px; }
+.gh .path { color: var(--dim); font: 500 10.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; direction: rtl; text-align: left; } /* its end shows */
+.gh .gm { width: 24px; height: 22px; margin-left: auto; opacity: .55; }
+.grp:hover .gh .gm, .gh .gm.on { opacity: 1; }
+.cards { display: flex; gap: 8px; }
+.stack { position: relative; width: 132px; height: 96px; }
+.stack .sh { position: absolute; width: 112px; height: 76px; border-radius: 6px; overflow: hidden; background: #e9e8e4; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.stack .sh iframe { position: absolute; left: 0; top: 0; width: 880px; height: 600px; border: 0; transform: scale(.127); transform-origin: 0 0; pointer-events: none; }
+.stack .sh:nth-child(1) { left: 0; top: 14px; } .stack .sh:nth-child(2) { left: 10px; top: 7px; } .stack .sh:nth-child(3) { left: 20px; top: 0; }
+.doc.pile { width: 148px; }
+/* quick actions on the card under the pointer: send its comments, finish it, and more */
+.qa { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 24px 5px 5px; background: linear-gradient(transparent, rgba(12, 12, 16, .86) 60%);
+  opacity: 0; transition: opacity .12s; }
+.qa:empty { display: none; }
+.doc:hover .qa, .doc:focus-within .qa, .doc.mopen .qa { opacity: 1; }
+.doc:hover .qa:not(:empty) ~ .no, .doc:focus-within .qa:not(:empty) ~ .no, .doc.mopen .no { opacity: 0; }
+.qa button { all: unset; position: relative; height: 26px; min-width: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 7px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 5px; background: rgba(36, 36, 42, .95); color: #e4e4ea; font: 600 11px/1 var(--ui); cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
+.qa button svg { width: 14px; height: 14px; }
+.qa button:hover { background: var(--ac); color: var(--ac-ink); }
+.qa .more { margin-left: auto; padding: 0; width: 26px; }
+/* menus and dialogs */
+.menu { position: fixed; z-index: 20; min-width: 270px; max-width: 340px; background: #232329; border: 1px solid rgba(255, 255, 255, .1); border-radius: 11px; padding: 5px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .45); font-size: 13px; }
+.menu button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: center; padding: 7px 9px; border-radius: 7px;
+  cursor: pointer; color: var(--ink); }
+.menu button:hover, .menu button:focus-visible { background: rgba(124, 156, 255, .16); }
+.menu button[disabled] { opacity: .4; pointer-events: none; }
+.menu button svg { width: 15px; height: 15px; color: var(--soft); }
+.menu button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.menu button.danger, .menu button.danger svg { color: #fca5a5; }
+.menu button.danger:hover { background: rgba(248, 113, 113, .14); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.menu h6 { margin: 4px 9px; font: 600 10.5px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(12, 12, 16, .55); backdrop-filter: blur(3px); display: grid; place-items: center; }
+.dlg { width: min(540px, calc(100vw - 32px)); background: #1f1f24; border: 1px solid rgba(255, 255, 255, .09); border-radius: 14px; padding: 18px 20px 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.dlg h3 { margin: 0 0 6px; font-size: 16px; }
+.dlg p { margin: 0 0 12px; color: var(--soft); font-size: 13.5px; }
+.dlg .files { list-style: none; margin: 0 0 12px; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, .25); display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.dlg .files li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 9px; align-items: center; font-size: 12.5px; padding: 3px 4px; }
+.dlg .files li svg { width: 14px; height: 14px; color: var(--muted); }
+.dlg .files code { font: 500 12px var(--mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg .files code.path { direction: rtl; text-align: left; } /* a long path shows its end, the file's name */
+.dlg .files em { font-style: normal; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.dlg .warn { display: flex; gap: 8px; align-items: flex-start; color: #fca5a5; font-size: 12.5px; margin: 0 0 14px; }
+.dlg .warn svg { width: 15px; height: 15px; margin-top: 2px; flex: none; }
+.dlg .bt { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.dlg .bt button { all: unset; padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 13px; cursor: pointer; background: rgba(255, 255, 255, .08); color: var(--ink); }
+.dlg .bt button:hover, .dlg .bt button:focus-visible { filter: brightness(1.15); outline: 2px solid rgba(124, 156, 255, .5); outline-offset: 1px; }
+.dlg .bt .pri { background: var(--ac); color: var(--ac-ink); }
+.dlg .bt .red { background: #dc2626; color: #fff; }
+.dlg .bt .mr { margin-right: auto; }
+.dlg .bt .kh { margin-right: auto; font-size: 12px; color: var(--muted); align-self: center; }
+.sure { list-style: none; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .22); display: grid; gap: 6px; font-size: 13px; color: var(--soft); }
+.sure li { display: flex; gap: 9px; align-items: flex-start; }
+.sure li svg { width: 14px; height: 14px; margin-top: 3px; color: var(--green); flex: none; }
+.sure li.w svg { color: var(--amber); }
+/* Finish, then where: places that fit the document and this Claude's connections */
+.dlg.wide { width: min(660px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; }
+.wt-kind { display: inline-flex; align-items: center; font: 600 11px var(--ui); color: #c7d4ff; background: rgba(124, 156, 255, .16); border-radius: 6px; padding: 3px 7px; margin-right: 6px; }
+.wt-always { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; background: rgba(0, 0, 0, .22); font-size: 13px; color: var(--soft); margin: 0 0 14px; }
+.wt-always svg { color: var(--green); }
+.dlg h5 { margin: 0 0 8px; font: 600 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.wt-dests { display: grid; gap: 6px; margin-bottom: 14px; }
+.wt-dest { display: grid; grid-template-columns: 20px 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); cursor: pointer; }
+.wt-dest:hover { border-color: rgba(124, 156, 255, .4); }
+.wt-dest.on { border-color: rgba(124, 156, 255, .7); background: rgba(124, 156, 255, .08); }
+.wt-ck { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #55555f; display: grid; place-items: center; margin-top: 6px; }
+.wt-dest.on .wt-ck { background: var(--ac); border-color: var(--ac); color: var(--ac-ink); }
+.wt-ck svg { width: 12px; height: 12px; opacity: 0; }
+.wt-dest.on .wt-ck svg { opacity: 1; }
+.wt-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; background: #3a3a44; }
+.wt-ic svg { width: 16px; height: 16px; }
+.wt-dest b { display: block; font-size: 13.5px; font-weight: 600; }
+.wt-dest .dd { color: var(--muted); font-size: 12px; }
+.wt-rec { font: 600 10px var(--ui); color: #c7d4ff; background: rgba(124, 156, 255, .16); border-radius: 5px; padding: 2px 6px; margin-left: 6px; vertical-align: 1px; }
+.wt-st { font: 600 10.5px var(--ui); border-radius: 999px; padding: 3px 8px; white-space: nowrap; margin-top: 4px; }
+.wt-st.on { color: #86efac; background: rgba(74, 222, 128, .12); }
+.wt-st.signin { color: #fcd34d; background: rgba(251, 191, 36, .12); }
+.wt-st.local { color: var(--soft); background: rgba(255, 255, 255, .07); }
+.wt-opts { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; font-size: 12.5px; color: var(--soft); }
+.wt-dest:not(.on) .wt-opts { display: none; }
+.wt-mode { display: inline-flex; gap: 2px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 2px; }
+.wt-mode button { all: unset; padding: 3px 9px; border-radius: 6px; font-size: 12px; color: #a1a1ad; cursor: pointer; }
+.wt-mode button.on { background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; }
+.wt-mode button.on.warn { background: rgba(248, 113, 113, .2); color: #fecaca; }
+.wt-opts input[type=text] { background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; font-size: 12.5px; min-width: 220px; color: var(--ink); }
+.wt-opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.wt-more { all: unset; display: inline-block; color: var(--ac); font-size: 12.5px; cursor: pointer; margin: -6px 0 12px 2px; }
+.wt-more:hover { text-decoration: underline; }
+.wt-own { border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; }
+.wt-own:focus-within { border-color: transparent; outline: 1.5px solid var(--ac); }
+.wt-own textarea { width: 100%; min-height: 44px; resize: vertical; background: transparent; border: 0; outline: 0; font: 13.5px/1.45 var(--ui); padding: 0; color: var(--ink); }
+.wt-own textarea::placeholder { color: var(--dim); }
+.wt-hint { color: var(--dim); font-size: 11.5px; margin-top: 4px; }
+.wt-sum { color: var(--soft); font-size: 12.5px; margin: 0 0 10px; }
+.wt-sum b { color: var(--ink); font-weight: 600; }
+.wt-rem { display: inline-flex; gap: 7px; align-items: center; font-size: 12.5px; color: var(--soft); margin-right: auto; cursor: pointer; }
+
+/* sync: a copy where others work on it (Google Docs, Sheets, Slides), its state on the card, its panel beside the page */
+.sb { position: absolute; left: 5px; bottom: 5px; display: inline-flex; gap: 5px; align-items: center; max-width: calc(100% - 40px); background: rgba(24, 24, 28, .88); color: #e4e4ea;
+  border-radius: 6px; padding: 3px 6px 3px 3px; font: 600 10.5px/1 var(--ui); pointer-events: none; white-space: nowrap; overflow: hidden; }
+.sb .lg { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; color: #fff; flex: none; }
+.sb .lg svg { width: 11px; height: 11px; }
+.sb.new { background: #0f766e; }
+.sb.due, .sb.connecting { background: rgba(30, 58, 138, .92); }
+.sb.behind { background: rgba(120, 80, 0, .92); }
+.sb.error { background: rgba(153, 27, 27, .92); }
+.doc:hover .qa:not(:empty) ~ .sb, .doc:focus-within .qa:not(:empty) ~ .sb, .doc.mopen .sb { opacity: 0; }
+main.sp iframe { width: calc(100% - 360px); }
+main.sp .cover { right: 360px; }
+.sp-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: 360px; display: flex; flex-direction: column; background: var(--bg2); box-shadow: -10px 0 30px rgba(0, 0, 0, .18); }
+.sp-h { display: flex; gap: 10px; align-items: flex-start; padding: 16px 16px 10px; }
+.sp-h b { display: block; font-size: 15px; }
+.sp-h span { color: var(--muted); font-size: 12.5px; }
+.sp-h .x { all: unset; margin-left: auto; color: var(--muted); font: 500 11px var(--mono); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
+.sp-b { flex: 1; overflow: auto; padding: 0 16px 16px; font-size: 13px; }
+.sp-b h5 { margin: 16px 0 8px; font: 600 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.sp-kind { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--soft); margin-bottom: 10px; }
+.sp-note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.sp-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: rgba(0, 0, 0, .14); }
+.sp-conn { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.sp-conn > div { min-width: 0; }
+.sp-conn b { display: block; font-size: 13.5px; }
+.sp-conn a { color: var(--ac); font-size: 12px; text-decoration: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-conn a:hover { text-decoration: underline; }
+.sp-logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
+.sp-logo svg { width: 18px; height: 18px; }
+.sp-state { margin-top: 10px; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--soft); }
+.sp-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; margin-top: 5px; }
+.sp-state.wait i { background: var(--amber); }
+.sp-state.busy i { background: var(--ac); animation: pulse 1s ease-in-out infinite; }
+.sp-state.bad { color: #fca5a5; }
+.sp-state.bad i { background: var(--red); }
+.sp-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0 0; margin-top: 10px; border-top: 1px solid var(--line); }
+.sp-row > div { flex: 1; }
+.sp-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.sw { all: unset; flex: none; width: 34px; height: 20px; border-radius: 999px; background: #3a3a44; position: relative; cursor: pointer; margin-top: 1px; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sw.on { background: #2dd4bf; }
+.sw.on::after { left: 17px; }
+.sw:focus-visible { outline: 2px solid rgba(124, 156, 255, .6); outline-offset: 2px; }
+.sp-btn { all: unset; display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 9px; font-weight: 600; font-size: 13px; cursor: pointer;
+  background: rgba(255, 255, 255, .08); box-sizing: border-box; }
+.sp-btn.pri { background: #2dd4bf; color: #042f2e; }
+.sp-btn.wide { width: 100%; margin-top: 10px; }
+.sp-btn svg { width: 15px; height: 15px; }
+.sp-btn:hover, .sp-btn:focus-visible { filter: brightness(1.12); }
+.sp-btn[disabled] { opacity: .45; pointer-events: none; }
+.sp-btns { display: flex; gap: 8px; margin-top: 10px; }
+.sp-opt { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 11px; border: 1px solid var(--line); margin-bottom: 6px; cursor: pointer; }
+.sp-opt:hover { border-color: rgba(124, 156, 255, .45); }
+.sp-opt.on { border-color: rgba(45, 212, 191, .8); background: rgba(45, 212, 191, .07); }
+.sp-opt.na { opacity: .5; cursor: default; }
+.sp-opt b { display: block; font-size: 13px; }
+.sp-opt small { color: var(--muted); font-size: 11.5px; }
+.sp-how { display: flex; gap: 6px; margin: 4px 0 2px; }
+.sp-how button { all: unset; flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font-size: 12.5px; cursor: pointer; border: 1px solid var(--line); color: var(--soft); }
+.sp-how button.on { border-color: #2dd4bf; color: #fff; background: rgba(45, 212, 191, .1); }
+.sp-url { width: 100%; margin-top: 8px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
+.sp-cl { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sp-cl li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: 10px; cursor: pointer; }
+.sp-cl li:hover { background: rgba(255, 255, 255, .05); }
+.sp-cl .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 9.5px var(--ui); color: #fff; background: #0f766e; }
+.sp-cl b { font-size: 12.5px; }
+.sp-cl .m { color: var(--muted); font-size: 11.5px; }
+.sp-cl .t { font-size: 12.5px; color: #d4d4dc; margin-top: 2px; overflow-wrap: anywhere; }
+.sp-cl .tag { font: 600 10px var(--ui); color: #fcd34d; background: rgba(251, 191, 36, .12); border-radius: 5px; padding: 1px 6px; margin-left: 4px; }
+.sp-cl .tag.new { color: #5eead4; background: rgba(45, 212, 191, .14); }
+.sp-cl .acts { display: flex; gap: 6px; margin-top: 6px; }
+.sp-cl .acts button { all: unset; padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; background: rgba(255, 255, 255, .08); }
+.sp-cl .acts button:first-child { background: #2dd4bf; color: #042f2e; }
+
+/* a document whose session is busy with it */
+.cover { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: rgba(233, 232, 228, .86); backdrop-filter: blur(2px); }
+.cover > div { background: var(--bg); color: var(--soft); border-radius: 14px; padding: 16px 20px; max-width: 380px; text-align: center; box-shadow: 0 14px 34px rgba(0, 0, 0, .25); }
+.cover b { display: block; color: #fff; font-size: 15px; margin-bottom: 4px; }
+.cover i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); margin-right: 8px; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cover i { animation: none; } }
+/* how far Claude got with the document */
+.pg { text-align: left; margin: 12px 0 10px; }
+.pgbar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.pgbar span { display: block; height: 100%; border-radius: inherit; background: var(--ac); transition: width .5s ease; }
+.pgn { font-size: 12.5px; color: var(--ink); margin: 8px 0 6px; }
+.pgl { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; max-height: 220px; overflow: auto; font-size: 12.5px; }
+.pgl li { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+.pgl li.ok { color: var(--soft); }
+.pgl li > svg { width: 13px; height: 13px; flex: none; color: var(--green); position: relative; top: 2px; }
+.pgl .o { width: 8px; height: 8px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); margin: 0 2px; position: relative; top: 1px; animation: pulse 1.2s ease-in-out infinite; }
+.pgl code { font: 600 11.5px var(--mono); color: var(--ink); flex: none; }
+.pgl em { display: block; color: var(--muted); font-style: normal; }
+.cover > div { max-width: 440px; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: #6d6b65; font-size: 15px; text-align: center; padding: 24px; }
+/* asking once for system notifications */
+.ask { position: absolute; left: 14px; bottom: 14px; z-index: 3; max-width: 340px; display: grid; gap: 10px; background: rgba(24, 24, 28, .96); color: var(--soft);
+  border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; box-shadow: 0 14px 34px rgba(0, 0, 0, .3); }
+.ask.up { bottom: 62px; } /* above the closed strip's pill */
+.ask b { color: #fff; font-weight: 600; }
+.ask div { display: flex; gap: 8px; }
+.ask button { all: unset; padding: 6px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; background: var(--ac); color: var(--ac-ink); }
+.ask button.ghost { background: rgba(255, 255, 255, .08); color: var(--ink); }
+.ask button:hover { filter: brightness(1.1); }
+.toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 40; display: flex; gap: 12px; align-items: center; max-width: min(720px, calc(100vw - 32px));
+  background: #f4f4f6; color: #18181c; font: 500 13.5px/1.4 var(--ui); padding: 8px 14px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.toast:has(button) { padding-right: 8px; }
+.toast button { all: unset; font-weight: 650; color: #3b5bdb; cursor: pointer; padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+.toast button:hover { background: rgba(59, 91, 219, .1); }
+</style>
+</head>
+<body>
+<div class="app">
+  <main id="main"><div class="cover" id="cover" hidden><div></div></div><div class="empty" id="empty" hidden></div>
+    <aside class="sp-panel" id="sp" aria-label="Sync with others" hidden></aside>
+    <div class="ask" id="ask" hidden><span><b>Notify you?</b> When a document arrives or comes back from Claude while you're in another app.</span>
+      <div><button id="ask-on">Turn on</button><button id="ask-no" class="ghost">Not now</button></div></div></main>
+  <section class="dock" id="dock" aria-label="Documents">
+    <div class="dock-h"><b id="title">prep</b><span id="sub"></span>
+      <button class="ib bell" id="bell" hidden></button>
+      <div class="seg" id="by" title="Group the documents"><button data-by="project">By project</button><button data-by="prep">By prep</button><button data-by="none">No groups</button></div>
+      <button class="ib" id="close" title="Hide the documents (D)"></button></div>
+    <div class="strip" id="docs"></div>
+  </section>
+</div>
+<button class="tab" id="tab" hidden title="Show the documents (D)"></button>
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="scrim" id="scrim" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="application/json" id="prep-data">__PREP_DATA__</script>
+<script nonce="__PREP_NONCE__">
+(() => {
+  'use strict';
+  // The shared prep window: every page review that is asked, from any Claude session, shows up here as a document
+  // (its own review page in a frame, kept alive once opened). Each document is sent, or left, on its own: the others
+  // stay in review, and the window moves on to the next one. The host is asked for the list every moment: documents
+  // arrive, wait while Claude reworks them, reload, and leave when done.
+  const D = JSON.parse(document.getElementById('prep-data').textContent);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const ICON = { // Lucide (ISC)
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>',
+    pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+    archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+    db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>',
+    belloff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"/><path d="m2 2 20 20"/><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+    reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/></svg>',
+    slides: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+    sheet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+    sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+    ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+  };
+  const t = encodeURIComponent(D.token);
+  let docs = [], version = -1, cur = null, dockOpen = true, closing = false, loaded = false, lastPg = '', lastSync = '';
+  let features = [], by = 'project', visual = []; // what the host can do from the strip; how the cards are grouped; their order on screen
+  const frames = new Map(), revs = new Map(), marks = new Map();
+  const pending = new Map(); // a discard waiting out its Undo: document -> timer
+  let closed = new Set(); // groups closed into a stack
+  try { dockOpen = localStorage.getItem('prep-dock') !== 'closed'; } catch (e) { /* fine */ }
+  try { by = localStorage.getItem('prep-group') || 'project'; closed = new Set(JSON.parse(localStorage.getItem('prep-closed') || '[]')); } catch (e) { /* fine */ }
+  $('close').innerHTML = `${ICON.down}<kbd class="key">D</kbd>`;
+
+  const byKey = (k) => docs.find((d) => d.key === k);
+  const shown = () => docs.filter((d) => !pending.has(d.key)); // not the ones waiting out a discard's Undo
+  const ready = () => shown().filter((d) => d.status === 'ready');
+  function frameFor(d) {
+    let f = frames.get(d.key);
+    if (!f) {
+      f = document.createElement('iframe');
+      f.title = d.title;
+      f.addEventListener('load', () => { const x = byKey(d.key); if (x) { pushed.delete(d.key); pushRemote(x); } }); // each load of the page gets the comments again
+      $('main').appendChild(f);
+      frames.set(d.key, f);
+    }
+    if (revs.get(d.key) !== d.rev) { // a new round: the page reloads with Claude's changes
+      revs.set(d.key, d.rev);
+      marks.delete(d.key);
+      f.src = `/p/${t}/${encodeURIComponent(d.key)}/?r=${d.rev}`;
+    }
+    return f;
+  }
+  function show(key) {
+    const d = byKey(key);
+    if (!d) return;
+    cur = key;
+    const f = frameFor(d);
+    frames.forEach((x, k) => { x.hidden = k !== key; });
+    if (syncFor && syncFor !== key) syncFor = key; // the panel follows the document on screen
+    render();
+    const card = document.querySelector(`.doc[data-key="${CSS.escape(key)}"]`);
+    if (card) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setTimeout(() => { try { f.contentWindow.focus(); } catch (e) { /* loading */ } }, 50);
+  }
+  function step(dir) { // in the order the strip shows them
+    const next = visual[visual.indexOf(cur) + dir];
+    if (next) show(next);
+  }
+  // the strip only when there is more than one document; a single one gets the whole window
+  function layout() {
+    const many = shown().length > 1;
+    $('dock').hidden = !many || !dockOpen;
+    $('tab').hidden = !many || dockOpen;
+    $('ask').classList.toggle('up', !$('tab').hidden);
+  }
+  function setDock(open) {
+    dockOpen = open;
+    try { localStorage.setItem('prep-dock', open ? 'open' : 'closed'); } catch (e) { /* fine */ }
+    layout();
+    render();
+  }
+
+  // ------------------------------------------------------------ the strip: documents grouped by project (or by prep)
+  const projectOf = (d) => d.project || (d.file ? d.file.split('/').slice(-2, -1)[0] : '') || 'Pasted text';
+  function groups() {
+    const key = { project: projectOf, prep: (d) => d.prep || `doc:${d.key}`, none: () => '' }[by] || projectOf;
+    const out = new Map();
+    for (const d of shown()) { const k = key(d); if (!out.has(k)) out.set(k, []); out.get(k).push(d); }
+    return [...out].map(([k, ds]) => ({ k, ds, name: by === 'project' ? k : ds[0].prep || ds[0].title, path: by === 'project' ? ds[0].project_path || '' : '' }));
+  }
+  const ltr = (p) => `\u200e${esc(p)}\u200e`; // a path in a box that cuts it from the left keeps its slashes where they are
+  const thumb = (d) => `<iframe src="/p/${t}/${encodeURIComponent(d.key)}/?thumb=1&r=${d.rev}" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>`;
+  function renderStrip() {
+    const gs = groups(), list = shown(), projects = new Set(list.map(projectOf)).size, sessions = new Set(list.map((d) => d.owner)).size;
+    $('sub').textContent = list.length ? `${plural(list.length, 'document')}${projects > 1 ? ` in ${projects} projects` : sessions > 1 ? ` from ${sessions} sessions` : ''}` : '';
+    $('by').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.by === by));
+    visual = gs.flatMap((g) => g.ds.map((d) => d.key));
+    const card = (d) => `<div class="doc ${d.status}" data-key="${esc(d.key)}" title="${esc(d.title)}" tabindex="0" role="button">
+      <div class="thumb">${thumb(d)}<div class="qa"></div><span class="no">${visual.indexOf(d.key) + 1}</span><span class="sb" hidden></span></div>
+      <div class="dt"><b>${esc(d.title)}</b><span class="m"></span>${d.prep && by !== 'prep' ? `<span>${esc(d.prep)} · ${d.n} of ${d.of}</span>` : ''}</div><kbd class="key"></kbd></div>`;
+    $('docs').innerHTML = by === 'none' ? gs.map((g) => g.ds.map(card).join('')).join('') : gs.map((g) => {
+      const shut = closed.has(g.k);
+      const head = `<header class="gh"><button class="tw" data-tg="${esc(g.k)}" title="${shut ? 'Open the group' : 'Close the group into a stack'}">${ICON.down.replace('<svg', '<svg class="chev"')}`
+        + `${by === 'project' ? ICON.folder : ''}<b>${esc(g.name)}</b><i>${g.ds.length}</i></button>${g.path ? `<span class="path" title="${esc(g.path)}">${ltr(g.path)}</span>` : ''}`
+        + `${features.length ? `<button class="ib gm" data-gm="${esc(g.k)}" title="All ${plural(g.ds.length, 'document')} in it">${ICON.more}</button>` : ''}</header>`;
+      if (!shut) return `<section class="grp">${head}<div class="cards">${g.ds.map(card).join('')}</div></section>`;
+      const n = g.ds.reduce((a, d) => { const c = counts(d); return { asks: a.asks + c.asks, off: a.off + c.off }; }, { asks: 0, off: 0 });
+      const sum = [n.asks && `<span class="c a"><i></i>${plural(n.asks, 'comment')}</span>`, n.off && `<span class="c r"><i></i>${n.off} off</span>`].filter(Boolean).join('') || 'nothing marked';
+      return `<section class="grp closed">${head}<div class="doc pile" data-tg="${esc(g.k)}" tabindex="0" role="button" title="Open the group">`
+        + `<div class="stack">${g.ds.slice(0, 3).map((d) => `<div class="sh">${thumb(d)}</div>`).join('')}</div>`
+        + `<div class="dt"><b>${plural(g.ds.length, 'document')}</b><span>${sum}</span></div></div></section>`;
+    }).join('');
+  }
+  // a card's unsent marks: from its page when open here, else from its draft
+  function counts(d) {
+    const m = marks.get(d.key);
+    return m ? { asks: m.asks || 0, off: m.off || 0 } : { asks: (d.draft || {}).asks || 0, off: d.draft ? d.draft.off : d.off || 0 };
+  }
+  function render() {
+    const i = visual.indexOf(cur);
+    shown().forEach((d) => {
+      const el = document.querySelector(`.doc[data-key="${CSS.escape(d.key)}"]`);
+      if (!el) return;
+      const j = visual.indexOf(d.key), m = marks.get(d.key) || {}, n = counts(d);
+      el.classList.toggle('on', d.key === cur);
+      el.querySelector('.key').textContent = j === i - 1 ? '⌥←' : j === i + 1 ? '⌥→' : '';
+      const c = [m.open && `<span class="c s"><i></i>${m.open}</span>`, n.off && `<span class="c r"><i></i>${n.off}</span>`, n.asks && `<span class="c a"><i></i>${n.asks}</span>`,
+        d.changed && `<span class="c g"><i></i>${d.changed}</span>`].filter(Boolean).join('');
+      const st = d.status === 'working' ? `<span class="st">Claude is working…${d.progress ? ` ${d.progress.done}/${d.progress.total}` : ''}</span>` : d.status === 'checking' ? '<span class="st">Claude is checking…</span>'
+        : holds.has(d.key) ? '<span class="st">Sending… (Undo, above)</span>' : syncing(d) ? `<span class="st">Syncing with ${esc(d.sync.name)}…</span>`
+          : d.away ? '<span class="st idle">its Claude session is away</span>' : '';
+      el.querySelector('.m').innerHTML = st || `<em>${esc(d.what)} · ${d.parts} parts</em>${c}`;
+      el.querySelector('.qa').innerHTML = !features.length || d.status !== 'ready' || holds.has(d.key) ? ''
+        : `${n.asks ? `<button data-do="send" title="Send its ${plural(n.asks, 'comment')} to Claude">${ICON.send}${n.asks}</button>` : ''}`
+        + `<button data-do="finish" title="Finish now: written as it is${n.asks ? ', without the comments' : ''}">${ICON.ok}Finish</button>`
+        + `<button class="more" data-do="menu" title="More: sync, a PDF, discard">${ICON.more}</button>`;
+      const sb = el.querySelector('.sb');
+      if (sb) { const b = syncBadge(d); sb.hidden = !b; if (b) { sb.className = `sb ${b.cls}`; sb.innerHTML = b.html; sb.title = b.title; } }
+    });
+    if (syncFor && !document.activeElement?.matches('#sp input')) drawSync(); // not while a link is being typed there
+    const d = byKey(cur);
+    $('tab').innerHTML = d ? `${ICON.files}<span>${i + 1} of ${visual.length}</span><b>${esc(d.title)}</b>${ICON.up}<kbd class="key">D</kbd>` : '';
+    const cover = $('cover');
+    if (d && d.status !== 'ready') {
+      cover.firstElementChild.innerHTML = d.status === 'working'
+        ? `<b><i></i>Claude is working on this document</b>${d.progress ? progressHtml(d.progress) : ''}It reloads here with the changes when they are ready.`
+        : '<b><i></i>Claude is checking what you turned off</b>If a part that stays leans on it, like a total or a reference, it comes back here with a suggestion. Otherwise the result is written.';
+      cover.hidden = false;
+    } else cover.hidden = true;
+    $('empty').hidden = shown().length > 0;
+    edges();
+  }
+  // more cards than fit: the strip scrolls sideways, with a plain mouse wheel too
+  function edges() {
+    const s = $('docs'), more = s.scrollWidth - s.clientWidth;
+    s.classList.toggle('l', s.scrollLeft > 1);
+    s.classList.toggle('r', s.scrollLeft < more - 1);
+  }
+  $('docs').addEventListener('scroll', edges, { passive: true });
+  addEventListener('resize', edges);
+  $('docs').addEventListener('wheel', (e) => {
+    const s = $('docs');
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || s.scrollWidth <= s.clientWidth) return; // a trackpad's sideways swipe scrolls by itself
+    e.preventDefault();
+    s.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+  }, { passive: false });
+
+  // ------------------------------------------------------------ telling the person, when they're in another app
+  // A system notification (once they turned them on), and a count in the window's title either way; clicking the
+  // notification brings the window forward on that document. While they look at the window, a toast is enough.
+  const NOTE = 'Notification' in window;
+  let unseen = 0;
+  const looking = () => document.visibilityState === 'visible' && document.hasFocus();
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* blocked */ } return null; };
+  function notify(title, body, key) {
+    try { // one per document, replaced by its next one, which alerts again (renotify) rather than slipping in silently
+      const n = new Notification(title, { body, tag: `prep-${key}`, renotify: true });
+      n.onclick = () => { window.focus(); if (byKey(key)) show(key); n.close(); };
+      return true;
+    } catch (e) { return false; } // this browser notifies only from a service worker
+  }
+  function tell(title, body, key) {
+    if (looking()) { toast(body ? `${title}: ${body}` : title); return; }
+    unseen += 1;
+    document.title = `(${unseen}) ${title} · prep`;
+    if (NOTE && Notification.permission === 'granted') notify(title, body, key);
+  }
+  addEventListener('focus', () => { unseen = 0; document.title = 'prep'; bellState(); });
+  // the bell in the strip: whether notifications are on, a way to turn them on after Not now, and a test that shows
+  // whether the system lets Chrome's notifications through
+  function bellState() {
+    const b = $('bell');
+    b.hidden = !NOTE;
+    if (!NOTE) return;
+    const p = Notification.permission;
+    b.classList.toggle('off', p !== 'granted');
+    b.innerHTML = p === 'granted' ? ICON.bell : ICON.belloff;
+    b.title = p === 'granted' ? 'Notifications are on: click to send a test one' : p === 'denied' ? 'Chrome blocks notifications for prep: click for how to allow them' : 'Turn on notifications';
+  }
+  $('bell').addEventListener('click', () => {
+    const p = Notification.permission;
+    if (p === 'granted') {
+      if (notify('prep notifications are on', 'One comes when a document arrives, or comes back from Claude, while you are in another app.', 'test')) {
+        toast('Sent a test notification. Nothing showed up? Allow notifications for your browser in System Settings → Notifications.', null, 9000);
+      } else toast('This browser can\'t show notifications from here.');
+    } else if (p === 'denied') {
+      toast(`Chrome blocks notifications for prep. Allow them for ${location.origin} in chrome://settings/content/notifications, then reload this window.`, null, 12000);
+    } else {
+      Notification.requestPermission().then((r) => {
+        bellState();
+        toast(r === 'granted' ? 'Notifications are on.' : r === 'denied' ? 'Notifications are blocked; the bell says how to allow them.'
+          : 'Chrome didn\'t ask: it may be set to quieter prompts. Allow notifications for this window in chrome://settings/content/notifications.', null, r === 'default' ? 10000 : 2600);
+      });
+    }
+  });
+  bellState();
+  const back = (d) => [`round ${d.round}`, d.changed && `${plural(d.changed, 'part')} changed`,
+    d.suggest && (d.suggest === 1 ? 'a suggestion from Claude' : `${d.suggest} suggestions from Claude`)].filter(Boolean).join(' · ');
+  function news(before) { // what arrived since the last look: new documents, and ones back from Claude
+    for (const d of docs) {
+      const old = before.get(d.key);
+      if (!old) tell(`New in prep: ${d.title}`, d.prep ? `${d.prep} · ${d.n} of ${d.of}` : `${d.what} · ${plural(d.parts, 'part')}`, d.key);
+      else if (d.status === 'ready' && d.rev > old.rev) tell(`${d.title} is back from Claude`, back(d), d.key); // a new version only comes from Claude
+    }
+  }
+  function offer() { // asks once, after the first document, and not again after Not now
+    $('ask').hidden = !(NOTE && Notification.permission === 'default' && store('prep-notify') !== 'no' && docs.length);
+  }
+  $('ask-on').addEventListener('click', () => {
+    $('ask').hidden = true;
+    Notification.requestPermission().then((p) => {
+      bellState();
+      toast(p === 'granted' ? 'Notifications are on.' : 'Notifications stay off; the window title still counts what\'s new, and the bell in the strip can turn them on.');
+    });
+  });
+  $('ask-no').addEventListener('click', () => { store('prep-notify', 'no'); $('ask').hidden = true; toast('The bell in the strip turns them on later.'); });
+
+  // how far Claude got: a bar, and each part ticked off with Claude's reply
+  function progressHtml(pg) {
+    const head = pg.done < pg.total ? `${pg.done} of ${plural(pg.total, 'part')} reworked`
+      : `All ${pg.total === 1 ? 'of it' : plural(pg.total, 'part')} reworked: Claude is putting the next round together`;
+    const rows = pg.items.map((x) => `<li class="${x.done ? 'ok' : ''}">${x.done ? ICON.check : '<span class="o"></span>'}`
+      + `<code>${esc(x.id)}</code><span>${esc(x.label)}${x.reply ? `<em>“${esc(x.reply.length > 90 ? x.reply.slice(0, 89) + '…' : x.reply)}”</em>` : ''}</span></li>`).join('');
+    return `<div class="pg"><div class="pgbar"><span style="width:${Math.round((pg.done / Math.max(pg.total, 1)) * 100)}%"></span></div>`
+      + `<div class="pgn">${head}</div><ul class="pgl">${rows}</ul></div>`;
+  }
+
+  let polling = false;
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    try {
+      const r = await fetch(`/state?t=${t}`, { cache: 'no-store' });
+      const s = await r.json();
+      const pg = JSON.stringify(s.docs.map((n) => n.progress || null));
+      if (s.version === version && pg !== lastPg) { // Claude got further: only the progress changes
+        for (const n of s.docs) { const d = byKey(n.key); if (d) d.progress = n.progress; }
+        render();
+      }
+      lastPg = pg;
+      const sy = JSON.stringify(s.docs.map((n) => [n.key, n.sync || null, n.remote || null]));
+      if (s.version === version && sy !== lastSync) { // a sync started, came back, or brought comments: no reload, the page just shows them
+        for (const n of s.docs) { const d = byKey(n.key); if (d) { d.sync = n.sync; d.remote = n.remote; } }
+        render();
+        docs.forEach(pushRemote);
+      }
+      lastSync = sy;
+      syncPlaces = s.sync_places || {};
+      if (JSON.stringify(s.features || []) !== JSON.stringify(features)) { features = s.features || []; version = -2; } // a newer host: its actions show
+      connections = s.places || {};
+      catalog = s.catalog || {};
+      if (s.version !== version) {
+        const before = new Map(docs.map((d) => [d.key, d]));
+        version = s.version;
+        docs = s.docs;
+        for (const k of [...frames.keys()]) if (!byKey(k)) { frames.get(k).remove(); frames.delete(k); revs.delete(k); marks.delete(k); }
+        renderStrip();
+        const fresh = docs.filter((d) => !before.has(d.key));
+        if (loaded) news(before); // not for what the window opened with
+        loaded = true;
+        offer();
+        for (const d of docs) if (frames.has(d.key)) frameFor(d);
+        docs.forEach(pushRemote);
+        if (syncFor && !byKey(syncFor)) closeSync();
+        if (!byKey(cur) || pending.has(cur)) cur = (fresh[0] || ready()[0] || shown()[0] || {}).key || null;
+        if (cur) show(cur); else render();
+        layout();
+        if (!shown().length) {
+          $('empty').textContent = 'Nothing to review right now. Continue in the agent.';
+          if (D.after_answer === 'close' && !closing) { closing = true; setTimeout(() => { if (!docs.length) window.close(); }, 1500); }
+        } else closing = false;
+      }
+    } catch (e) { /* the host may be restarting */ }
+    polling = false;
+  }
+  // The host is asked every moment, on a worker's clock: Chrome slows a hidden window's own timers to once a minute,
+  // and a window behind other apps would notice new documents, and notify, that late.
+  function clock() {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 700);'], { type: 'text/javascript' })));
+      w.onmessage = () => { poll(); };
+      w.onerror = () => { w.terminate(); setInterval(poll, 700); }; // refused after all: the window's own clock
+      return;
+    } catch (e) { /* no workers here */ }
+    setInterval(poll, 700);
+  }
+
+  async function post(body) {
+    const r = await fetch('/answer', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prep-Token': D.token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The answer could not be saved.');
+    return j;
+  }
+  // the next document still in review after this one, so the person can go on
+  function moveOn(key) {
+    const i = docs.findIndex((d) => d.key === key);
+    const next = [...docs.slice(i + 1), ...docs.slice(0, Math.max(i, 0))].find((d) => d.status === 'ready' && d.key !== key);
+    if (next) show(next.key);
+  }
+  // what its page holds now, when it is open in this window; else the host takes what its draft keeps
+  const collect = (key) => { try { const w = frames.get(key)?.contentWindow; return w && w.__prepCollect ? w.__prepCollect() : null; } catch (e) { return null; } };
+  const failed = (err) => toast(err.message === 'Failed to fetch' ? 'prep is not listening any more. Continue in the agent.' : err.message);
+  async function send(key) { // Send in the page, or on its card: only this document, the others stay in review
+    const d = byKey(key);
+    if (!d || d.status !== 'ready' || holds.has(key)) return;
+    let a = collect(key);
+    if (a && a.finish) { // nothing to rework: it's a Finish, asked once more
+      const w = await finishChoice([d]);
+      if (w === null) return;
+      a = { ...a, ...w };
+      try {
+        await post({ action: 'send', doc: key, answer: a });
+        toast(d.away ? `Kept for its session: “${d.title}” is written when it asks again.` : `Finished: Claude writes “${d.title}” now.`);
+        if (key === cur) moveOn(key);
+      } catch (err) { failed(err); }
+      return;
+    }
+    holdSend([d], `Sending “${d.title}”`);
+  }
+  // Send waits a few seconds, with an Undo, before it reaches Claude: a send by mistake never does
+  const holds = new Map(); // document -> its send, waiting out the Undo
+  function holdSend(ds, what) {
+    const keys = ds.map((d) => d.key), secs = Math.max(0, Number(D.undo ?? 5));
+    if (!secs) { commitSends(keys); return; }
+    let left = secs, gone = false;
+    const line = () => `${what} in ${left}…`;
+    const tick = setInterval(() => { left -= 1; const el = $('toast').querySelector('span'); if (left > 0 && el && holds.has(keys[0])) el.textContent = line(); }, 1000);
+    const stop = () => { gone = true; clearInterval(tick); clearTimeout(timer); keys.forEach((k) => holds.delete(k)); };
+    const go = (keepalive) => { if (gone) return undefined; stop(); return commitSends(keys, keepalive); };
+    const timer = setTimeout(() => go(false), secs * 1000);
+    keys.forEach((k) => holds.set(k, go));
+    toast(line(), [{ label: 'Undo', run: () => { if (gone) return; stop(); render(); toast('Not sent: your comments are still here.'); } }], secs * 1000 + 300);
+    render();
+  }
+  async function commitSends(keys, keepalive) {
+    let ok = 0;
+    for (const k of keys) {
+      const d = byKey(k);
+      if (!d || d.status !== 'ready') continue;
+      const a = collect(k); // what the page holds now, edits made during the Undo included
+      if (a && a.finish) continue; // nothing left to send: a Finish asks for itself
+      try {
+        const r = await fetch('/answer', { method: 'POST', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json', 'X-Prep-Token': D.token },
+          body: JSON.stringify(a ? { action: 'send', doc: k, answer: a } : { action: 'send', doc: k }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'It could not be sent.');
+        ok += 1;
+      } catch (err) { if (!keepalive) failed(err); }
+    }
+    if (keepalive) return;
+    const one = keys.length === 1 && byKey(keys[0]);
+    if (ok && one) toast(one.away ? `Kept for its session: Claude gets “${one.title}” when it asks again.` : `Sent: ${one.title}`);
+    else if (ok) toast(`Sent the comments of ${plural(ok, 'document')}.`);
+    if (keys.includes(cur)) moveOn(cur);
+    render();
+  }
+  async function leave(key) { // already confirmed in the page's own Leave
+    try { const j = await post({ action: 'leave', doc: key }); toast(`Left without changes: ${j.left}`); moveOn(key); } catch (err) { failed(err); }
+  }
+  let toastTimer = 0;
+  function toast(msg, acts, ms) { // a line, and maybe a button or two (Undo)
+    const el = $('toast');
+    el.innerHTML = `<span>${esc(msg)}</span>${(acts || []).map((a, i) => `<button data-t="${i}">${esc(a.label)}</button>`).join('')}`;
+    el.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { el.hidden = true; acts[Number(b.dataset.t)].run(); } };
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, ms || (acts ? 6000 : 2600));
+  }
+
+  // ------------------------------------------------------------ Finish, then where: what fits the document's kind and this Claude's connections
+  let connections = {}, catalog = {}, W = null; // from the host: what Claude reported it can reach, and every place prep knows
+  const PL = { // how the window names each place: label, what Claude does, icon
+    'gmail-reply': ['Reply in its Gmail thread', 'Claude finds the thread by its subject', 'reply'],
+    'gmail-draft': ['A new email in Gmail', 'The same text, to whoever you name', 'mail'],
+    'gmail-file': ['Email it as a file', 'A Gmail draft with the written file attached', 'mail'],
+    copy: ['Copy the text', 'To paste it anywhere', 'copy'],
+    'claude-doc': ['A Claude Doc', 'Editable, with a link to share; exports to Word, PDF or Markdown', 'doc'],
+    'claude-slides': ['A Claude Slides deck', 'To present and page through; downloads as .pptx or PDF', 'slides'],
+    'claude-sheet': ['A Claude Sheet', 'A shared grid with formulas; downloads as .xlsx', 'sheet'],
+    page: ['A private web page', 'On claude.ai, with a link you choose to share', 'link'],
+    vercel: ['Put it on the web with Vercel', 'A public site, from the HTML', 'globe'],
+    gdoc: ['A Google Doc in Drive', 'Converted, in a folder you pick', 'doc'],
+    gslides: ['Google Slides in Drive', 'Converted, in a folder you pick', 'slides'],
+    gsheet: ['Google Sheets in Drive', 'A new sheet, in a folder you pick', 'sheet'],
+    'drive-pdf': ['The PDF to Google Drive', 'In a folder you pick', 'pdf'],
+    confluence: ['A Confluence page', 'Under a page you name', 'doc'],
+    pdf: ['A PDF beside it too', 'Printed from the result', 'pdf'],
+    pptx: ['A PowerPoint file', 'Beside the original', 'slides'],
+    xlsx: ['An Excel file', 'Beside the original', 'sheet'],
+  };
+  const VIA = { gmail: ['Gmail', '#c5221f'], 'claude-docs': ['Claude Docs', '#d97757'], artifacts: ['Claude artifacts', '#d97757'], vercel: ['Vercel', '#111'],
+    drive: ['Google Drive', '#1a73e8'], atlassian: ['Atlassian', '#1868db'] };
+  const KINDS = { email: 'Email', document: 'Document', presentation: 'Presentation', spreadsheet: 'Spreadsheet', page: 'Designed page' };
+  const SUGGESTED = { email: 'gmail-reply', document: 'claude-doc', presentation: 'claude-slides', spreadsheet: 'claude-sheet', page: 'gmail-file' };
+  const FIELD = { to: 'To', folder: 'Folder (optional)', space: 'Space or parent page', project: 'Vercel project (optional)' };
+  const HINT = { email: 'e.g. send it in the Q3 pricing thread instead, and copy Bence', document: 'e.g. put it next to last quarter\'s report, then email Anna the link',
+    presentation: 'e.g. make a 5-slide version for the board too', spreadsheet: 'e.g. add it as a new tab to the Budget sheet', page: 'e.g. send it to Anna as a reply in our kickoff thread' };
+  // Resolves with {then, next} to send along with Finish, {} for nothing more than the file, or null when cancelled
+  function whereTo(d) {
+    const kind = d.kind || 'page';
+    const places = Object.entries(catalog).filter(([id, p]) => PL[id] && p.kinds.includes(kind) && (!p.via || connections[p.via] === 'on' || connections[p.via] === 'signin'));
+    // Claude hasn't said what it can reach (an older host, or a session that didn't report), or nothing fits: Finish as before
+    if (!places.length || !Object.keys(connections).length) return Promise.resolve(undefined);
+    let keep = null;
+    try { keep = JSON.parse(localStorage.getItem(`prep-then-${kind}`) || 'null'); } catch (e) { /* fine */ }
+    const sel = new Map();
+    (keep || (kind === 'email' ? ['gmail-reply'] : [])).forEach((id) => { if (places.some(([x]) => x === id)) sel.set(id, {}); });
+    return new Promise((resolve) => {
+      const state = { d, kind, places, sel, own: '', more: false };
+      W = state;
+      drawWhere();
+      scrim.hidden = false;
+      dlgAt = Date.now();
+      dlg.classList.add('wide');
+      onDlg = { cancel: () => resolve(null), go: () => resolve(whereAnswer(state)) }; // the dialog closes first: its state comes along
+      dlg.querySelector('[data-b=go]').focus();
+    });
+  }
+  function drawWhere() {
+    const { d, kind, places, sel } = W;
+    const extra = places.filter(([id]) => !sel.has(id) && id !== SUGGESTED[kind]);
+    const shown = W.more || extra.length <= 2 ? places : places.filter(([id]) => sel.has(id) || id === SUGGESTED[kind] || extra.slice(0, 2).some(([x]) => x === id));
+    const row = ([id, p]) => {
+      const on = sel.has(id), o = sel.get(id) || {}, [label, dd, icon] = PL[id], via = p.via && VIA[p.via];
+      const st = !p.via ? '<span class="wt-st local">On this Mac</span>' : connections[p.via] === 'on' ? `<span class="wt-st on">${esc(via ? via[0] : p.via)}</span>`
+        : `<span class="wt-st signin" title="Claude asks you to sign in when it gets there">${esc(via ? via[0] : p.via)}: sign in</span>`;
+      const opts = [p.via === 'gmail' ? `<span class="wt-mode" data-mode="${id}"><button data-v="draft" class="${o.send ? '' : 'on'}">As a draft</button><button data-v="send" class="${o.send ? 'on warn' : ''}">Send it right away</button></span>` : '',
+        ...p.fields.filter((f) => f !== 'reply_all').map((f) => `<input type="text" data-f="${id}:${f}" placeholder="${esc(FIELD[f] || f)}" value="${esc(o[f] || '')}">`),
+        p.fields.includes('reply_all') ? `<label><input type="checkbox" data-ra="${id}" ${o.reply_all !== false ? 'checked' : ''}> Reply all</label>` : ''].filter(Boolean).join('');
+      return `<div class="wt-dest ${on ? 'on' : ''}" data-pl="${id}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="wt-ck">${ICON.ok}</span>`
+        + `<span class="wt-ic" style="${via ? `background:${via[1]}` : ''}">${ICON[icon] || ICON.file}</span><div><b>${esc(label)}${id === SUGGESTED[kind] ? '<span class="wt-rec">suggested</span>' : ''}</b>`
+        + `<span class="dd">${esc(dd)}</span></div>${st}${opts ? `<div class="wt-opts">${opts}</div>` : ''}</div>`;
+    };
+    const hidden = places.length - shown.length;
+    const reach = Object.entries(connections).filter(([, v]) => v === 'on').map(([k]) => (VIA[k] ? VIA[k][0] : k));
+    dlg.innerHTML = `<h3>Finish “${esc(d.title)}”</h3><p><span class="wt-kind">${esc(KINDS[kind] || kind)}</span>Claude writes the result, then takes it wherever you say.</p>
+      <div class="wt-always">${ICON.ok}<span>Written beside the original, as always.</span></div>
+      <h5>Then</h5><div class="wt-dests">${shown.map(row).join('')}</div>
+      ${hidden ? `<button class="wt-more" data-more>${hidden} more place${hidden > 1 ? 's' : ''}</button>` : ''}
+      <h5>Or tell Claude in your own words</h5>
+      <div class="wt-own"><textarea data-own rows="2" placeholder="${esc(HINT[kind] || 'What should happen next?')}">${esc(W.own)}</textarea>
+        <div class="wt-hint">${reach.length ? `Anything it should do next, with your connections: ${esc(reach.join(', '))}.` : 'Anything it should do next.'}</div></div>
+      <p class="wt-sum" data-sum></p>
+      <div class="bt"><label class="wt-rem"><input type="checkbox" data-rem ${localStorage.getItem(`prep-then-${kind}`) ? 'checked' : ''}> Start with these next time for ${esc((KINDS[kind] || kind).toLowerCase())}s</label>`
+      + `<button data-b="cancel">Cancel</button><button data-b="go" class="pri">Finish</button></div>`;
+    whereSum();
+  }
+  function whereSum() {
+    const { places, sel } = W, el = dlg.querySelector('[data-sum]');
+    if (!el) return;
+    const picked = places.filter(([id]) => sel.has(id));
+    const words = picked.map(([id, p]) => { const l = PL[id][0]; return `<b>${esc(l.charAt(0).toLowerCase() + l.slice(1))}</b>${p.via === 'gmail' ? (sel.get(id).send ? ', sent right away' : ' (a draft)') : ''}`; });
+    const signin = [...new Set(picked.filter(([, p]) => p.via && connections[p.via] === 'signin').map(([, p]) => (VIA[p.via] ? VIA[p.via][0] : p.via)))];
+    el.innerHTML = (words.length ? `Claude writes it, then: ${words.join(', ')}.` : 'Claude writes it beside the original.') + (W.own.trim() ? ' Then what you wrote.' : '')
+      + (signin.length ? ` It asks you to sign in to ${esc(signin.join(' and '))} first.` : '');
+  }
+  function whereAnswer(state) {
+    const { kind, places, sel, own } = state;
+    const then = places.filter(([id]) => sel.has(id)).map(([id, p]) => {
+      const o = sel.get(id), t = { place: id };
+      if (p.via === 'gmail') t.send = !!o.send;
+      for (const f of p.fields) { if (f === 'reply_all') t.reply_all = o.reply_all !== false; else if ((o[f] || '').trim()) t[f] = o[f].trim(); }
+      return t;
+    });
+    const rem = dlg.querySelector('[data-rem]');
+    try { if (rem && rem.checked) localStorage.setItem(`prep-then-${kind}`, JSON.stringify(then.map((x) => x.place))); else localStorage.removeItem(`prep-then-${kind}`); } catch (e) { /* fine */ }
+    return { ...(then.length ? { then } : {}), ...(own.trim() ? { next: own.trim() } : {}) };
+  }
+  $('dlg').addEventListener('click', (e) => {
+    if (!W) return;
+    const m = e.target.closest('[data-mode] [data-v]');
+    if (m) { const id = m.closest('[data-mode]').dataset.mode; W.sel.set(id, { ...(W.sel.get(id) || {}), send: m.dataset.v === 'send' }); drawWhere(); return; }
+    if (e.target.closest('.wt-opts')) return;
+    if (e.target.closest('[data-more]')) { W.more = true; drawWhere(); return; }
+    const r = e.target.closest('[data-pl]');
+    if (r) { if (W.sel.has(r.dataset.pl)) W.sel.delete(r.dataset.pl); else W.sel.set(r.dataset.pl, {}); drawWhere(); }
+  });
+  $('dlg').addEventListener('input', (e) => {
+    if (!W) return;
+    if (e.target.matches('[data-own]')) W.own = e.target.value;
+    if (e.target.dataset.f) { const [id, f] = e.target.dataset.f.split(':'); W.sel.set(id, { ...(W.sel.get(id) || {}), [f]: e.target.value }); }
+    if (e.target.dataset.ra) W.sel.set(e.target.dataset.ra, { ...(W.sel.get(e.target.dataset.ra) || {}), reply_all: e.target.checked });
+    whereSum();
+  });
+  $('dlg').addEventListener('keydown', (e) => { if (W && e.key === ' ' && e.target.matches('[data-pl]')) { e.preventDefault(); e.target.click(); } });
+
+  // ------------------------------------------------------------ from the strip: send, finish, a PDF, discard
+  const many = (keys) => keys.map(byKey).filter((d) => d && d.status === 'ready' && !pending.has(d.key));
+  function sendMany(keys) {
+    const ds = many(keys).filter((d) => counts(d).asks && !holds.has(d.key));
+    if (ds.length) holdSend(ds, ds.length > 1 ? `Sending the comments of ${plural(ds.length, 'document')}` : `Sending “${ds[0].title}”`);
+  }
+  async function finish(keys, force) {
+    const ds = many(keys), unsent = ds.filter((d) => counts(d).asks);
+    if (!ds.length) return;
+    if (unsent.length && !force) { confirmFinish(ds, unsent); return; }
+    const extra = await finishChoice(ds, force); // asked once more (for one document: where it goes)
+    if (extra === null) return;
+    let away = 0;
+    try {
+      for (const d of ds) {
+        const a = collect(d.key);
+        await post({ action: 'finish', doc: d.key, ...(a ? { answer: a } : {}), ...extra });
+        if (d.away) away += 1;
+      }
+    } catch (err) { failed(err); return; }
+    toast(ds.length > 1 ? `Finished ${plural(ds.length, 'document')}: their Claude sessions write them${away ? ', or will when they ask again' : ''}.`
+      : ds[0].away ? `Finished: “${ds[0].title}” is written when its Claude session asks again.` : `Finished: Claude writes “${ds[0].title}” now.`);
+    if (ds.some((d) => d.key === cur)) moveOn(cur);
+  }
+  async function pdf(keys) {
+    const ds = keys.map(byKey).filter(Boolean);
+    if (!ds.length) return;
+    toast(ds.length > 1 ? `Printing ${ds.length} PDFs…` : `Printing “${ds[0].title}”…`, null, 60000);
+    try {
+      const body = { docs: ds.map((d) => { const a = collect(d.key); return a ? { doc: d.key, off: a.off } : { doc: d.key }; }) };
+      const r = await fetch('/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prep-Token': D.token }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The PDF could not be printed.');
+      const name = decodeURIComponent((/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'document.pdf');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast(`Downloaded ${name}.`);
+    } catch (err) { failed(err); }
+  }
+  // Discard: the card goes at once, but its session hears of it only when the Undo has passed
+  function discard(keys) {
+    const ds = many(keys);
+    if (!ds.length) return;
+    for (const d of ds) pending.set(d.key, setTimeout(() => commit(d.key), 6000));
+    if (pending.has(cur)) cur = (ready()[0] || shown()[0] || {}).key || null;
+    renderStrip();
+    if (cur) show(cur); else render();
+    layout();
+    toast(ds.length > 1 ? `Discarded ${plural(ds.length, 'document')}. Their files stay where they are.` : `Discarded “${ds[0].title}”. Its files stay where they are.`,
+      [{ label: 'Undo', run: () => { for (const d of ds) { clearTimeout(pending.get(d.key)); pending.delete(d.key); } renderStrip(); render(); layout(); } }]);
+  }
+  async function commit(key, keepalive) {
+    pending.delete(key);
+    try {
+      const r = await fetch('/answer', { method: 'POST', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json', 'X-Prep-Token': D.token },
+        body: JSON.stringify({ action: 'discard', doc: key }) });
+      if (!r.ok && !keepalive) throw new Error((await r.json().catch(() => ({}))).error || 'It could not be discarded.');
+    } catch (err) { if (!keepalive) { failed(err); renderStrip(); render(); layout(); } }
+  }
+  async function destroy(ds) {
+    let moved = 0;
+    const kept = [];
+    try {
+      for (const d of ds) {
+        const j = await post({ action: 'discard', doc: d.key, delete: true });
+        moved += (j.trashed || []).length;
+        kept.push(...(j.not_trashed || []));
+      }
+    } catch (err) { failed(err); return; }
+    if (cur && !byKey(cur)) moveOn(cur);
+    toast(kept.length ? `Moved ${plural(moved, 'file')} to the Trash; ${plural(kept.length, 'file')} couldn't be moved and stayed: ${kept.join(', ')}`
+      : moved ? `Deleted: ${plural(moved, 'file')} moved to the Trash, where you can put them back.` : `Deleted ${ds.length > 1 ? 'their reviews' : 'its review'}; ${ds.length > 1 ? 'they had' : 'it had'} no files of ${ds.length > 1 ? 'their' : 'its'} own.`,
+    null, kept.length ? 9000 : 4000);
+  }
+
+  // ------------------------------------------------------------ sync: a copy where others work on it, and their comments here
+  // prep keeps the link and the settings; Claude makes the trips with its connections. Connect and Sync now wake the
+  // document's Claude session, which sends the version and reads the comments; the panel follows along from the state.
+  let syncPlaces = {}, syncFor = null;
+  const SY = { pick: null, mode: 'new', url: '', auto: true }; // the connect form
+  const SYNC_LOOK = { gdocs: ['#1a73e8', 'doc'], gsheets: ['#188038', 'sheet'], gslides: ['#e8a200', 'slides'], 'drive-pdf': ['#1a73e8', 'pdf'],
+    'claude-doc': ['#d97757', 'doc'], 'claude-sheet': ['#d97757', 'sheet'], 'claude-slides': ['#d97757', 'slides'] };
+  const SYNC_DD = { gdocs: 'Comments come back with the words they are on', gsheets: 'Comments come back with their cells', gslides: 'Comments come back with their slides',
+    'drive-pdf': 'A PDF that stays current; comments on it come back too', 'claude-doc': 'Editable, with comment threads', 'claude-sheet': 'A shared grid', 'claude-slides': 'A deck to present' };
+  const syncLogo = (place, cls = 'sp-logo') => { const l = SYNC_LOOK[place] || ['#3a3a44', 'file']; return `<span class="${cls}" style="background:${l[0]}">${ICON[l[1]] || ICON.file}</span>`; };
+  const ago = (ts) => { if (!ts) return 'not yet'; const s = Math.max(0, Date.now() / 1000 - ts); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+  const atAgo = (at) => { const t = Date.parse(at || ''); return Number.isNaN(t) ? '' : ago(t / 1000); };
+  const syncing = (d) => !!(d.sync && (d.sync.state === 'connecting' || d.sync.state === 'due') && d.syncing); // its session is on the trip now
+  const waits = (d) => d.away && !syncing(d); // a sync asked for, and its session isn't asking: it happens when it does
+  function syncLine(d) {
+    const s = d.sync; if (!s) return '';
+    return { connecting: waits(d) ? 'Connects when its Claude session asks again' : 'Connecting…', due: waits(d) ? 'Syncs when its Claude session asks again' : 'Syncing…',
+      error: 'The last sync failed', behind: `Round ${d.round} here, ${s.pushed_round || '–'} there` }[s.state]
+      || `Up to date${s.new ? ` · ${plural(s.new, 'new comment')}` : ''}`;
+  }
+  function syncBadge(d) {
+    const s = d.sync; if (!s) return null;
+    const short = (s.name || '').replace(/^Google /, '').replace(/^PDF in Google Drive$/, 'Drive');
+    const label = s.state === 'connecting' ? 'Connecting…' : s.state === 'due' ? 'Syncing…' : s.state === 'error' ? 'Sync failed' : s.new ? `${short} · ${s.new} new` : s.state === 'behind' ? `${short} · behind` : short;
+    return { cls: s.state === 'ok' && s.new ? 'new' : s.state, title: `${s.name}: ${syncLine(d)}`, html: `${syncLogo(s.place, 'lg')}${esc(label)}` };
+  }
+  async function syncPost(key, body) {
+    const r = await fetch(`/sync?doc=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prep-Token': D.token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'prep could not do that.');
+    const d = byKey(key);
+    if (d) { d.sync = j.sync; render(); }
+    return j;
+  }
+  function openSync(key) {
+    const d = byKey(key); if (!d) return;
+    if (key !== cur) show(key);
+    syncFor = key;
+    Object.assign(SY, { pick: null, mode: 'new', url: '', auto: true });
+    $('main').classList.add('sp');
+    $('sp').hidden = false;
+    drawSync();
+  }
+  function closeSync() { syncFor = null; $('main').classList.remove('sp'); $('sp').hidden = true; try { frames.get(cur)?.contentWindow.focus(); } catch (e) { /* loading */ } }
+  const pushed = new Map(); // what each page was last handed, so an unchanged list isn't handed again
+  function pushRemote(d) {
+    const f = frames.get(d.key); if (!f) return;
+    const v = JSON.stringify([d.remote || [], d.sync ? d.sync.name : '']);
+    if (pushed.get(d.key) === v) return;
+    try { if (f.contentWindow.__prepRemote) { f.contentWindow.__prepRemote(d.remote || [], d.sync); pushed.set(d.key, v); } } catch (e) { /* still loading: its load hands them over */ }
+  }
+  function drawSync() {
+    const d = byKey(syncFor), el = $('sp');
+    if (!d) { closeSync(); return; }
+    const focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.sk : null;
+    const kind = d.kind || 'page', s = d.sync;
+    const head = `<div class="sp-h"><div><b>Sync with others</b><span>${esc(d.title)}</span></div><button class="x" data-sy="close" title="Close (Esc)">S close</button></div>`;
+    const kindRow = `<div class="sp-kind"><span class="wt-kind">${esc(KINDS[kind] || kind)}</span>${s ? '' : 'prep picks the places that fit it'}</div>`;
+    if (!s) {
+      const fits = Object.entries(syncPlaces).filter(([, p]) => p.kinds.includes(kind));
+      const conn = (p) => connections[p.via];
+      const st = (p) => (conn(p) === 'on' ? '<span class="wt-st on">connected</span>' : conn(p) === 'signin' ? '<span class="wt-st signin">sign in first</span>'
+        : conn(p) === 'none' ? '<span class="wt-st local">no connection</span>' : '<span class="wt-st local">Claude checks</span>');
+      if (SY.pick && !fits.some(([id]) => id === SY.pick)) SY.pick = null;
+      if (!SY.pick) { const first = fits.find(([, p]) => conn(p) === 'on' && p.via === 'drive') || fits.find(([, p]) => conn(p) !== 'none' && p.via === 'drive') || fits.find(([, p]) => conn(p) !== 'none'); SY.pick = first ? first[0] : null; }
+      const opts = fits.map(([id, p]) => `<div class="sp-opt ${SY.pick === id ? 'on' : ''} ${conn(p) === 'none' ? 'na' : ''}" data-pick="${id}" role="radio" aria-checked="${SY.pick === id}" tabindex="0">${syncLogo(id)}`
+        + `<div><b>${esc(p.name)}</b><small>${esc(SYNC_DD[id] || '')}</small></div>${st(p)}</div>`).join('');
+      const pick = SY.pick && syncPlaces[SY.pick];
+      const host = pick ? (pick.via === 'drive' ? 'docs.google.com/…' : 'claude.ai/…') : '';
+      el.innerHTML = `${head}<div class="sp-b">${kindRow}
+        <p class="sp-note" style="margin:0 0 6px">Keep it in step with a copy others work on: each round goes there, and their comments come here, on the words they are about.</p>
+        <h5>Where</h5>${opts || '<p class="sp-note">No place fits this kind of document yet.</p>'}
+        ${pick ? `<h5>How</h5><div class="sp-how"><button data-mode="new" class="${SY.mode === 'new' ? 'on' : ''}">Make a new one from this version</button><button data-mode="link" class="${SY.mode === 'link' ? 'on' : ''}">Link one that exists</button></div>
+          ${SY.mode === 'link' ? `<input class="sp-url" data-sk="url" placeholder="Its link, e.g. https://${esc(host)}" value="${esc(SY.url)}">` : ''}
+          <div class="sp-row"><div>Autosync<small>Each round goes there when it's ready, and new comments come in every 5 minutes while this window is open</small></div><button class="sw ${SY.auto ? 'on' : ''}" data-sw="newauto" role="switch" aria-checked="${SY.auto}"></button></div>
+          <button class="sp-btn pri wide" data-sy="connect" data-sk="connect">${ICON.link}Connect to ${esc(pick.name)}</button>
+          ${connections[pick.via] === 'signin' ? `<p class="sp-note">Claude asks you to sign in to ${esc(VIA[pick.via] ? VIA[pick.via][0] : pick.via)} first.</p>` : ''}
+          <p class="sp-note">${waits(d) ? 'Its Claude session is away: it connects when the session asks again.' : 'Claude makes the copy now, with your connection; this window follows along.'}</p>` : ''}
+      </div>`;
+    } else {
+      const live = (d.remote || []);
+      const busy = (s.state === 'connecting' || s.state === 'due') && !waits(d);
+      const state = s.state === 'error' ? `<div class="sp-state bad"><i></i><span>The last sync failed: ${esc(s.error || 'no reason given')}. Sync now tries again.</span></div>`
+        : s.state === 'connecting' ? `<div class="sp-state ${busy ? 'busy' : 'wait'}"><i></i><span>${busy ? `Connecting: Claude is making the copy in ${esc(s.name)}…` : 'Waits for its Claude session: it connects when the session asks again.'}</span></div>`
+          : s.state === 'due' ? `<div class="sp-state ${busy ? 'busy' : 'wait'}"><i></i><span>${busy ? `Syncing: Claude is ${s.pushed_round !== d.round ? `sending round ${d.round} and ` : ''}looking for comments…` : 'Waits for its Claude session: it syncs when the session asks again.'}</span></div>`
+            : s.state === 'behind' ? `<div class="sp-state wait"><i></i><span>Round ${d.round} is here, round ${s.pushed_round} there · checked ${esc(ago(s.checked_at))}</span></div>`
+              : `<div class="sp-state"><i></i><span>Up to date · round ${s.pushed_round} is there · checked ${esc(ago(s.checked_at))}</span></div>`;
+      const lk = s.look && s.pushed_round ? s.look : null;  // how the copy's look differs from the page, when it does
+      const looks = lk ? [
+        (lk.fonts || []).length ? `In Google's fonts: ${lk.fonts.map((f) => `${esc(f.to)} for ${esc(f.from)}`).join(', ')}.` : '',
+        (lk.missing || []).length ? `${plural(lk.missing.length, 'image')} to add there by hand: ${esc(lk.missing.slice(0, 3).join(', '))}${lk.missing.length > 3 ? '…' : ''}.` : '',
+        ...(lk.left || []).map((x) => esc(x.charAt(0).toUpperCase() + x.slice(1)) + '.')].filter(Boolean) : [];
+      const lookNote = lk ? `<p class="sp-note sp-look">Looks like the page there.${looks.length ? ' ' + looks.join(' ') : ''}</p>` : '';
+      const nowPri = !s.auto || s.state === 'behind' || s.state === 'error';
+      const now = `<button class="sp-btn ${nowPri ? 'pri wide' : ''}" data-sy="now" data-sk="now" ${busy ? 'disabled' : ''}>${ICON.sync}Sync now</button>`;
+      const where = (c) => (c.placed === 'document' ? 'on the whole document' : c.placed === 'none' ? 'not placed: its words are gone' : c.placed === 'row' ? 'on a row'
+        : c.placed === 'slide' ? 'on a slide' : c.placed === 'changed' ? 'its words changed since' : '');
+      const rows = live.map((c) => {
+        const mine = c.state === 'asked', loose = !c.part;
+        return `<li data-cm="${esc(c.id)}" ${c.part ? `data-part="${esc(c.part)}"` : ''}><span class="dot">${esc(String(c.author || '?').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase())}</span><div>`
+          + `<b>${esc(c.author)}</b> <span class="m">${esc(atAgo(c.at))}</span>${c.state === 'new' ? '<span class="tag new">new</span>' : ''}${mine ? '<span class="tag new">yours now</span>' : ''}`
+          + `${where(c) ? `<span class="tag">${esc(where(c))}</span>` : ''}<div class="t">${esc(c.text)}</div>${c.quote ? `<div class="m">On “${esc(c.quote.length > 80 ? c.quote.slice(0, 79) + '…' : c.quote)}”</div>` : ''}`
+          + `${(c.replies || []).length ? `<div class="m">${plural(c.replies.length, 'reply')}</div>` : ''}`
+          + `${loose && !mine ? '<div class="acts"><button data-ca="ask">Ask Claude to do it</button><button data-ca="dismiss">Dismiss</button></div>' : ''}</div></li>`;
+      }).join('');
+      el.innerHTML = `${head}<div class="sp-b">${kindRow}
+        <div class="sp-card"><div class="sp-conn">${syncLogo(s.place)}<div><b>${esc(s.name)}</b>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)} ${ICON.ext.replace('<svg', '<svg style="width:11px;height:11px;vertical-align:-1px"')}</a>` : '<span class="sp-note">The link comes when Claude has made it</span>'}</div></div>${state}${lookNote}
+          ${nowPri ? now : ''}
+          <div class="sp-row"><div>Autosync<small>${s.auto ? `Each new round goes to ${esc(s.name)} when it's ready, and new comments come in every 5 minutes while this window is open` : 'Off: nothing goes there, and nothing comes back, until you sync'}</small></div><button class="sw ${s.auto ? 'on' : ''}" data-sw="auto" role="switch" aria-checked="${s.auto}"></button></div>
+          <div class="sp-row"><div>Answer them there<small>When Claude changes a part for one of their comments, it replies on that thread</small></div><button class="sw ${s.replies ? 'on' : ''}" data-sw="replies" role="switch" aria-checked="${s.replies}"></button></div>
+          <div class="sp-row"><div>When you finish<small>The final version goes there too</small></div><button class="sw ${s.final ? 'on' : ''}" data-sw="final" role="switch" aria-checked="${s.final}"></button></div>
+          <div class="sp-btns">${nowPri ? '' : now}<button class="sp-btn" data-sy="disconnect">Disconnect</button></div>
+          ${s.outbox ? `<p class="sp-note">${plural(s.outbox, 'reply')} waiting for the next sync.</p>` : ''}</div>
+        <h5>Comments from ${esc(s.name)}${s.new ? ` · ${s.new} new` : ''}</h5>
+        ${rows ? `<ul class="sp-cl">${rows}</ul>` : `<p class="sp-note">${s.pushed_round ? 'No open comments there.' : 'Comments show up here once the copy exists.'}</p>`}
+        <p class="sp-note">Click one to see it on the page; there you can ask Claude to do it, reply on their thread, or dismiss it.</p>
+      </div>`;
+    }
+    if (focus) el.querySelector(`[data-sk="${focus}"]`)?.focus();
+  }
+  $('sp').addEventListener('input', (e) => { if (e.target.dataset.sk === 'url') SY.url = e.target.value; });
+  $('sp').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-pick]')) { e.preventDefault(); e.target.click(); }
+    if (e.key === 'Enter' && e.target.dataset.sk === 'url') { e.preventDefault(); $('sp').querySelector('[data-sy=connect]')?.click(); }
+  });
+  $('sp').addEventListener('click', async (e) => {
+    const d = byKey(syncFor); if (!d) return;
+    const key = d.key, b = e.target.closest('[data-sy], [data-sw], [data-pick], [data-mode], [data-ca], [data-cm]');
+    if (!b) return;
+    try {
+      if (b.dataset.sy === 'close') return closeSync();
+      if (b.dataset.pick) { if (!b.classList.contains('na')) { SY.pick = b.dataset.pick; drawSync(); } return undefined; }
+      if (b.dataset.mode) { SY.mode = b.dataset.mode; drawSync(); if (SY.mode === 'link') $('sp').querySelector('.sp-url')?.focus(); return undefined; }
+      if (b.dataset.sw === 'newauto') { SY.auto = !SY.auto; return drawSync(); }
+      if (b.dataset.sw) { await syncPost(key, { action: 'settings', [b.dataset.sw]: !(d.sync || {})[b.dataset.sw] }); return drawSync(); }
+      if (b.dataset.sy === 'connect') {
+        if (SY.mode === 'link' && !/^https?:\/\/\S+$/.test(SY.url.trim())) { toast('Paste the link of the file to keep in sync.'); $('sp').querySelector('.sp-url')?.focus(); return undefined; }
+        const j = await syncPost(key, { action: 'connect', place: SY.pick, mode: SY.mode, url: SY.url.trim(), auto: SY.auto });
+        toast(j.away ? `Kept: “${d.title}” connects to ${j.sync.name} when its Claude session asks again.` : `Connecting “${d.title}” to ${j.sync.name}: Claude makes the copy now.`);
+        return drawSync();
+      }
+      if (b.dataset.sy === 'now') {
+        const j = await syncPost(key, { action: 'now' });
+        toast(j.away ? 'Kept: it syncs when its Claude session asks again.' : `Syncing with ${j.sync.name}…`);
+        return drawSync();
+      }
+      if (b.dataset.sy === 'disconnect') {
+        dialog(`<h3>Stop syncing “${esc(d.title)}”?</h3><p>The copy in ${esc(d.sync.name)} stays as it is. prep forgets the link, and the comments it brought in leave the page.</p>
+          <div class="bt"><button data-b="cancel">Keep syncing</button><button data-b="yes" class="red">Disconnect</button></div>`,
+        { yes: async () => { try { await syncPost(key, { action: 'disconnect' }); d.remote = []; pushRemote(d); toast(`No longer synced with ${d.sync ? d.sync.name : 'it'}.`); drawSync(); } catch (err) { failed(err); } } });
+        return undefined;
+      }
+      const li = b.closest('[data-cm]');
+      if (li && b.dataset.ca === 'ask') {
+        const w = frames.get(key)?.contentWindow;
+        if (w && w.__prepRemoteAsk && w.__prepRemoteAsk(li.dataset.cm)) toast('Yours now: it goes to Claude with your next Send.');
+        return undefined;
+      }
+      if (li && b.dataset.ca === 'dismiss') { await syncPost(key, { action: 'comment', id: li.dataset.cm, what: 'dismissed' }); d.remote = (d.remote || []).filter((c) => c.id !== li.dataset.cm); pushRemote(d); return drawSync(); }
+      if (li && li.dataset.part) {
+        try { frames.get(key)?.contentWindow.__prepGoto(li.dataset.part); } catch (err) { /* loading */ }
+        const c = (d.remote || []).find((x) => x.id === li.dataset.cm);
+        if (c && c.state === 'new') { c.state = 'seen'; syncPost(key, { action: 'comment', id: c.id, what: 'seen' }).catch(() => {}); }
+      }
+    } catch (err) { failed(err); }
+    return undefined;
+  });
+
+  // ------------------------------------------------------------ menus and dialogs
+  const menu = $('menu');
+  let menuFor = null;
+  function openMenu(at, html, owner) {
+    menu.innerHTML = html;
+    menu.hidden = false;
+    const r = at.getBoundingClientRect();
+    const x = Math.min(Math.max(8, r.right - menu.offsetWidth), innerWidth - menu.offsetWidth - 8);
+    const y = r.top - menu.offsetHeight - 6 > 8 ? r.top - menu.offsetHeight - 6 : Math.min(r.bottom + 6, innerHeight - menu.offsetHeight - 8);
+    Object.assign(menu.style, { left: `${x}px`, top: `${y}px` });
+    if (menuFor) menuFor.classList.remove('mopen', 'on');
+    menuFor = owner;
+    owner.classList.add(owner.classList.contains('gm') ? 'on' : 'mopen');
+    menu.querySelector('button:not([disabled])')?.focus();
+  }
+  function closeMenu() { menu.hidden = true; if (menuFor) menuFor.classList.remove('mopen', 'on'); menuFor = null; }
+  const item = (act, icon, label, small, o = {}) => `<button data-act="${act}" ${o.off ? 'disabled' : ''} class="${o.cls || ''}">${icon}<span>${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</span></button>`;
+  function docMenu(key, at, owner) {
+    const d = byKey(key); if (!d) return;
+    const n = counts(d), busy = d.status !== 'ready', trash = features.includes('trash');
+    openMenu(at, `<h6>${esc(d.title)}</h6>`
+      + item('send', ICON.send, n.asks ? `Send ${plural(n.asks, 'comment')} to Claude` : 'Send to Claude', busy ? 'Claude is on it' : n.asks ? (n.off ? `and ${plural(n.off, 'part')} off` : '') : 'Nothing to send yet', { off: busy || !n.asks })
+      + item('finish', ICON.ok, 'Finish now', busy ? 'Claude is on it' : n.asks ? `As it is: the ${plural(n.asks, 'comment')} aren't sent` : `Written as it is${n.off ? `, without the ${plural(n.off, 'part')} off` : ''}`, { off: busy })
+      + item('pdf', ICON.pdf, 'Download as PDF', `As it stands${n.off ? `, without the ${plural(n.off, 'part')} off` : ''}`)
+      + (features.includes('sync') ? item('sync', ICON.cloud, d.sync ? `Sync with ${d.sync.name}…` : 'Sync with others…', d.sync ? syncLine(d) : 'Work on it in Google Docs, Sheets or Slides') : '')
+      + '<hr>'
+      + item('discard', ICON.archive, 'Discard', 'Out of prep; its files stay', { off: busy })
+      + item('delete', ICON.trash, 'Discard and delete its files…', trash ? 'Moves them to the Trash' : 'No Trash prep can use here', { cls: 'danger', off: busy || !trash }), owner);
+    menu.dataset.keys = JSON.stringify([key]);
+  }
+  function groupMenu(k, at) {
+    const g = groups().find((x) => x.k === k); if (!g) return;
+    const idle = g.ds.filter((d) => d.status === 'ready'), asks = idle.reduce((a, d) => a + counts(d).asks, 0), with_ = idle.filter((d) => counts(d).asks).length;
+    openMenu(at, `<h6>${esc(g.name)} · ${plural(g.ds.length, 'document')}</h6>`
+      + item('send', ICON.send, asks ? `Send ${plural(asks, 'comment')} to Claude` : 'Send to Claude', asks ? `from ${plural(with_, 'document')}` : 'Nothing to send yet', { off: !asks })
+      + item('finish', ICON.ok, `Finish ${idle.length === 1 ? 'it' : `all ${idle.length}`}`, 'Each written as it is', { off: !idle.length })
+      + item('pdf', ICON.pdf, g.ds.length > 1 ? `Download all ${g.ds.length} as PDFs` : 'Download as PDF', g.ds.length > 1 ? 'In one .zip' : 'As it stands')
+      + '<hr>'
+      + item('discard', ICON.archive, `Discard ${idle.length === 1 ? 'it' : `all ${idle.length}`}`, 'Out of prep; their files stay', { off: !idle.length })
+      + item('delete', ICON.trash, 'Discard and delete their files…', features.includes('trash') ? 'Moves them to the Trash' : 'No Trash prep can use here', { cls: 'danger', off: !idle.length || !features.includes('trash') }),
+    at);
+    menu.dataset.keys = JSON.stringify(g.ds.map((d) => d.key));
+  }
+  const scrim = $('scrim'), dlg = $('dlg');
+  let onDlg = null;
+  let dlgAt = 0; // when the dialog opened: an Enter right after it (a second ⌘⏎, a double press) doesn't answer it
+  function dialog(html, handlers) { dlg.innerHTML = html; scrim.hidden = false; dlgAt = Date.now(); onDlg = handlers; (dlg.querySelector('[data-b=cancel]') || dlg.querySelector('button')).focus(); }
+  document.addEventListener('keydown', (e) => {
+    if (!scrim.hidden && e.key === 'Enter' && (e.metaKey || e.ctrlKey || Date.now() - dlgAt < 500)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // Finish always asks once more, saying what it writes: a stray click or a second ⌘⏎ never finishes a document
+  function sureToFinish(ds) {
+    return new Promise((resolve) => {
+      const one = ds.length === 1;
+      const off = ds.reduce((a, x) => a + counts(x).off, 0), changed = ds.reduce((a, x) => a + (x.changed || 0), 0);
+      dialog(`<h3>${one ? `Finish “${esc(ds[0].title)}”?` : `Finish ${plural(ds.length, 'document')}?`}</h3>
+        <p>This writes the final version${one ? '' : 's'}. You can reopen ${one ? 'it' : 'them'} afterwards, but ${one ? 'the file is' : 'the files are'} written now.</p>
+        <ul class="sure"><li>${ICON.ok}<span>Written beside the original${one ? '' : 's'}</span></li>
+          ${changed ? `<li>${ICON.ok}<span>With Claude's ${plural(changed, 'change')}</span></li>` : ''}
+          ${off ? `<li>${ICON.ok}<span>Without the ${plural(off, 'part')} you turned off</span></li>` : ''}</ul>
+        <div class="bt"><span class="kh">Enter finishes · Esc goes back</span><button data-b="cancel">Not yet</button><button data-b="yes" class="pri">Yes, finish ${one ? 'it' : 'them'}</button></div>`,
+      { cancel: () => resolve(false), yes: () => resolve(true) });
+      dlg.querySelector('[data-b=yes]').focus();
+    });
+  }
+  // the second press of a Finish: the where-to dialog, when Claude said what it can reach (its Finish is the yes), else the
+  // plain sheet. Resolves with what to send along ({} for nothing more), or null when they went back.
+  async function finishChoice(ds, confirmed) {
+    let w;
+    if (ds.length === 1 && features.includes('deliver')) w = await whereTo(ds[0]);
+    if (w === null) return null;
+    if (w !== undefined) return w;
+    if (confirmed) return {}; // they just said yes, to finishing without their comments
+    return (await sureToFinish(ds)) ? {} : null;
+  }
+  function closeDlg() { scrim.hidden = true; onDlg = null; W = null; dlg.classList.remove('wide'); }
+  dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (!b) return; const f = onDlg && onDlg[b.dataset.b]; closeDlg(); if (f) f(); });
+  scrim.addEventListener('click', (e) => { if (e.target !== scrim) return; const f = onDlg && onDlg.cancel; closeDlg(); if (f) f(); });
+  function confirmFinish(ds, unsent) {
+    const one = ds.length === 1, asks = unsent.reduce((a, d) => a + counts(d).asks, 0);
+    dialog(`<h3>${one ? `Finish “${esc(ds[0].title)}” now?` : `Finish ${plural(ds.length, 'document')} now?`}</h3>
+      <p>${one ? 'It has' : `${unsent.length === 1 ? 'One of them has' : `${unsent.length} of them have`}`} ${plural(asks, 'comment')} that ${asks === 1 ? 'hasn\'t' : 'haven\'t'} gone to Claude. Finishing writes ${one ? 'it as it is' : 'them as they are'}, without those changes.</p>
+      <div class="bt"><button data-b="cancel" class="mr">Cancel</button><button data-b="anyway">Finish without them</button><button data-b="send" class="pri">Send them to Claude</button></div>`,
+    { anyway: () => finish(ds.map((d) => d.key), true), send: () => sendMany(unsent.map((d) => d.key)) });
+  }
+  async function confirmDelete(keys) {
+    const ds = many(keys);
+    if (!ds.length) return;
+    let info;
+    try { info = await Promise.all(ds.map((d) => fetch(`/files?t=${t}&doc=${encodeURIComponent(d.key)}`, { cache: 'no-store' }).then((r) => r.json()))); }
+    catch (err) { failed(err); return; }
+    const one = ds.length === 1, n = info.reduce((a, x) => a + (x.files || []).length, 0);
+    const rows = ds.map((d, i) => (info[i].files || []).map((f) => `<li>${ICON.file}<code class="path" title="${esc(f.path)}">${ltr(f.path)}</code><em>${esc(f.what)}</em></li>`).join('')
+      + `<li>${ICON.db}<code>prep's review of “${esc(d.title)}”</code><em>${plural(info[i].round || 1, 'round')}${info[i].asks ? `, ${plural(info[i].asks, 'unsent comment')}` : ''}</em></li>`).join('');
+    dialog(`<h3>${one ? `Delete “${esc(ds[0].title)}” and its files?` : `Delete ${plural(ds.length, 'document')} and their files?`}</h3>
+      <p>For a direction you've left behind. ${n ? 'These go to the Trash, and prep forgets the review:' : 'prep forgets the review:'}</p>
+      <ul class="files">${rows}</ul>
+      <div class="warn">${ICON.alert}<span>${one ? 'Its Claude session is' : 'Their Claude sessions are'} told ${one ? 'it was' : 'they were'} deleted.${n ? ' You can put the files back from the Trash;' : ''} the review can't come back.</span></div>
+      <div class="bt"><button data-b="cancel" class="mr">Cancel</button><button data-b="soft">Only discard, keep the files</button>`
+      + `<button data-b="hard" class="red">${n ? `Move ${plural(n, 'file')} to the Trash` : 'Delete the review'}</button></div>`,
+    { soft: () => discard(ds.map((d) => d.key)), hard: () => destroy(ds) });
+  }
+  function act(a, keys) {
+    closeMenu();
+    if (a === 'send') return sendMany(keys);
+    if (a === 'finish') return finish(keys);
+    if (a === 'pdf') return pdf(keys);
+    if (a === 'discard') return discard(keys);
+    if (a === 'delete') return confirmDelete(keys);
+    if (a === 'sync') return openSync(keys[0]);
+    return undefined;
+  }
+
+  $('docs').addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-tg]');
+    if (tg) { // a group opens, or closes into a stack
+      const k = tg.dataset.tg;
+      if (closed.has(k)) closed.delete(k); else closed.add(k);
+      try { localStorage.setItem('prep-closed', JSON.stringify([...closed])); } catch (err) { /* fine */ }
+      renderStrip(); render();
+      return;
+    }
+    const gm = e.target.closest('[data-gm]');
+    if (gm) { if (menuFor === gm) closeMenu(); else groupMenu(gm.dataset.gm, gm); return; }
+    const c = e.target.closest('.doc[data-key]');
+    if (!c) return;
+    const b = e.target.closest('[data-do]');
+    if (!b) { show(c.dataset.key); return; }
+    if (b.dataset.do === 'menu') { if (menuFor === c) closeMenu(); else docMenu(c.dataset.key, b, c); return; }
+    act(b.dataset.do, [c.dataset.key]);
+  });
+  $('docs').addEventListener('contextmenu', (e) => {
+    if (!features.length) return;
+    const c = e.target.closest('.doc[data-key]'), gh = e.target.closest('.gh');
+    const at = { getBoundingClientRect: () => ({ top: e.clientY, bottom: e.clientY, right: e.clientX + 270 }) };
+    if (c) { e.preventDefault(); docMenu(c.dataset.key, at, c); } else if (gh) { e.preventDefault(); const g = gh.querySelector('[data-gm]'); if (g) groupMenu(g.dataset.gm, g); }
+  });
+  $('docs').addEventListener('keydown', (e) => {
+    const c = e.target.closest && e.target.closest('.doc');
+    if (!c || e.target !== c || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    c.click();
+  });
+  menu.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, JSON.parse(menu.dataset.keys || '[]')); });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-do=menu], [data-gm]')) closeMenu(); });
+  $('by').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-by]'); if (!b) return;
+    by = b.dataset.by;
+    try { localStorage.setItem('prep-group', by); } catch (err) { /* fine */ }
+    renderStrip(); render();
+  });
+  $('close').addEventListener('click', () => setDock(false));
+  $('tab').addEventListener('click', () => setDock(true));
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || !e.data.prep) return;
+    const m = e.data;
+    if (m.prep === 'marks') { marks.set(m.doc, { off: m.off, parts: m.parts, asks: m.asks, note: m.note, open: m.open }); render(); }
+    if (m.prep === 'send') send(m.doc || cur);
+    if (m.prep === 'leave') leave(m.doc || cur);
+    if (m.prep === 'switch') step(m.dir);
+    if (m.prep === 'dock' && docs.length > 1) setDock(!dockOpen);
+    if (m.prep === 'sync' && features.includes('sync')) { if (syncFor) closeSync(); else openSync(m.doc || cur); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && scrim.hidden && menu.hidden && syncFor && !e.target.closest?.('input')) { e.preventDefault(); closeSync(); return; }
+    if (e.key === 'Escape' && (!scrim.hidden || !menu.hidden)) {
+      e.preventDefault();
+      if (!scrim.hidden) { const f = onDlg && onDlg.cancel; closeDlg(); if (f) f(); } else closeMenu();
+      return;
+    }
+    if (e.altKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); step(/Right|Down/.test(e.key) ? 1 : -1); }
+  });
+  addEventListener('pagehide', () => {
+    pending.forEach((tm, k) => { clearTimeout(tm); commit(k, true); }); // a discard still waiting on its Undo happens now
+    new Set(holds.values()).forEach((go) => go(true)); // and so does a send
+    frames.forEach((f) => { try { if (f.contentWindow.__prepFlush) f.contentWindow.__prepFlush(); } catch (e) { /* gone */ } });
+    navigator.sendBeacon('/closed', new Blob([D.token], { type: 'text/plain' }));
+  });
+  setDock(dockOpen);
+  poll();
+  clock();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# prep keeps its sessions in ~/.config/prep (or $PREP_HOME), never in the repo

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>prep</title>
+<style>
+html, body { margin: 0; background: #18181c; color: #c4c4cf; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+.wait { display: grid; place-items: center; min-height: 100vh; text-align: center; padding: 24px; box-sizing: border-box; }
+.wait b { display: block; color: #fff; font-size: 16px; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wait"><div><b>prep</b><span id="prep-msg">Opening the document…</span></div></div>
+<script>
+__PREP_BRIDGE__
+</script>
+<script>
+window.__prepStart = function () {
+__PREP_PAGE__
+};
+</script>
+</body>
+</html>

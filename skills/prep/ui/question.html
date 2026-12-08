@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Prep</title>
+<style>
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --ink: #1c1c1e; --muted: #6d6b65; --line: #e3e0d7;
+  --accent: #2b59d9; --accent-ink: #ffffff; --accent-soft: #e9eefc;
+  --drop: #b42318; --drop-soft: #fcebe9; --ins: #14532d; --ins-soft: #dff2e5;
+  --mark: #fff0b3; --mark-line: #c99a06; --shadow: 0 10px 34px rgba(18, 18, 28, .14);
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --read: "Iowan Old Style", "Charter", "Georgia", ui-serif, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131315; --surface: #1c1c1f; --ink: #ececee; --muted: #9c9aa2; --line: #2d2d32;
+    --accent: #7d9cff; --accent-ink: #0c0f1d; --accent-soft: #222a45;
+    --drop: #ff8f84; --drop-soft: #3a1e1c; --ins: #b5efc6; --ins-soft: #1b3324;
+    --mark: #4a3c0e; --mark-line: #e2b84b; --shadow: 0 10px 34px rgba(0, 0, 0, .5);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); min-height: 100vh;
+  display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+button, textarea, input { font: inherit; color: inherit; }
+.wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+/* header */
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-top: 12px; padding-bottom: 10px; }
+.doc { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.doc span { color: var(--muted); font-weight: 500; }
+.pos { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { height: 2px; background: var(--line); }
+.bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+
+/* body */
+main { flex: 1; padding: 26px 0 28px; }
+.crumbs { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; margin-bottom: 10px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.01em; text-wrap: balance; }
+.brief { color: var(--muted); margin: 0 0 18px; font-size: 15.5px; max-width: 62ch; }
+.asked { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.asked b { color: var(--ink); font-weight: 600; }
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: var(--surface); }
+.tabs button { border: 0; background: transparent; padding: 5px 12px; border-radius: 7px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+.content { font: 17px/1.68 var(--read); white-space: pre-wrap; overflow-wrap: anywhere; }
+.content.selectable { cursor: text; }
+.content mark { background: var(--mark); color: inherit; border-bottom: 2px solid var(--mark-line); border-radius: 2px; padding: 0 1px; }
+.content mark.last::after { content: attr(data-n); font: 600 10px/1 var(--ui); vertical-align: super; color: var(--mark-line); margin-left: 2px; }
+.content .ins { background: var(--ins-soft); color: var(--ins); border-radius: 2px; }
+.content .del { background: var(--drop-soft); color: var(--drop); text-decoration: line-through; border-radius: 2px; }
+.content .del + .ins { margin-left: .25em; }
+.content .sent { cursor: pointer; border-radius: 3px; transition: background .12s; }
+.content .sent:hover { background: var(--accent-soft); }
+.content .sent.struck { text-decoration: line-through; color: var(--drop); background: var(--drop-soft); }
+/* formatted (Markdown) content */
+.content.md { white-space: normal; font: 16px/1.62 var(--ui); }
+.content.md p, .content.md ul, .content.md ol, .content.md table, .content.md figure, .content.md blockquote, .content.md pre { margin: 0 0 .8em; }
+.content.md .h1 { font-size: 1.75em; line-height: 1.2; font-weight: 700; margin: .2em 0 .5em; letter-spacing: -.01em; }
+.content.md .h2 { font-size: 1.3em; line-height: 1.3; font-weight: 700; margin: 1em 0 .4em; }
+.content.md .h3, .content.md .h4, .content.md .h5, .content.md .h6 { font-size: 1.08em; font-weight: 700; margin: 1em 0 .3em; }
+.content.md ul, .content.md ol { padding-left: 1.4em; }
+.content.md li { margin: .25em 0; }
+.content.md table { border-collapse: collapse; width: 100%; font-size: .94em; }
+.content.md th, .content.md td { text-align: left; vertical-align: top; padding: .45em .6em; border-bottom: 1px solid var(--line); }
+.content.md th { border-bottom-width: 2px; }
+.content.md figure { margin: .4em 0 1em; }
+.content.md figure img { display: block; max-width: 100%; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.content.md blockquote { border-left: 3px solid var(--line); padding-left: .9em; color: var(--muted); }
+.content.md code, .content.md pre { font: .9em ui-monospace, Menlo, monospace; background: var(--bg); border-radius: 4px; }
+.content.md code { padding: 0 .25em; }
+.content.md pre { padding: .7em .9em; white-space: pre-wrap; }
+.content.md a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.content.md .figure-sent { display: block; border-radius: 8px; }
+.content.md > :first-child { margin-top: 0; }
+.content.md > :last-child { margin-bottom: 0; }
+.content.plain { white-space: pre-wrap; font: 17px/1.68 var(--read); }
+.snaps { display: grid; gap: 12px; }
+.snaps figure { margin: 0; }
+.snaps img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.snaps figcaption { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+/* change list */
+.edits { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+.edits li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px 9px 12px; font-size: 14px; }
+.edits .n { font-weight: 700; color: var(--mark-line); font-variant-numeric: tabular-nums; }
+.edits q { color: var(--muted); font-style: italic; }
+.edits .x { border: 0; background: transparent; cursor: pointer; color: var(--muted); padding: 0 4px; font-size: 16px; line-height: 1; }
+.edits .x:hover { color: var(--drop); }
+.note { width: 100%; margin-top: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+
+/* panels */
+.panel { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.panel h2 { font-size: 15px; margin: 0 0 10px; }
+.panel textarea, .pop textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; background: var(--bg); line-height: 1.45; }
+.panel textarea:focus, .pop textarea:focus, .note:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.chips button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 11px; font-size: 13px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 14px; cursor: pointer; }
+.choice:hover:not(:disabled) { border-color: var(--accent); }
+.choice:disabled { opacity: .5; cursor: not-allowed; }
+.choice b { display: block; margin-bottom: 4px; }
+.choice span { color: var(--muted); font-size: 13.5px; }
+.hint { color: var(--muted); font-size: 13px; margin: 10px 2px 0; }
+
+/* footer actions */
+.actions { position: sticky; bottom: 0; background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+.actions .wrap { display: flex; align-items: center; gap: 8px; padding-top: 12px; padding-bottom: 14px; }
+.actions .grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 10px; padding: 8px 14px; cursor: pointer; font-weight: 550; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
+.btn:disabled { opacity: .5; cursor: progress; }
+.btn kbd { font: 600 11px/1 var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary kbd { color: inherit; border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent); }
+.btn.danger:hover:not(:disabled) { color: var(--drop); border-color: var(--drop); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); padding-left: 6px; padding-right: 6px; }
+.btn.quiet:hover:not(:disabled) { color: var(--ink); border-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* selection popover */
+.pop { position: fixed; z-index: 20; width: min(360px, calc(100vw - 24px)); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 12px; }
+.pop .quote { font: italic 14px/1.4 var(--read); color: var(--muted); margin: 0 0 8px; max-height: 3.2em; overflow: hidden; }
+.pop .warn { color: var(--drop); font-size: 13px; margin: 0; }
+.pop textarea { min-height: 64px; }
+
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: grid; place-items: center; padding: 24px; text-align: center; }
+.overlay .box { max-width: 420px; }
+.overlay .icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 16px;
+  background: var(--accent-soft); color: var(--accent); font-size: 26px; font-weight: 700; }
+.overlay h2 { font-size: 20px; margin: 0 0 6px; }
+.overlay p { color: var(--muted); margin: 0 0 4px; }
+.toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 25; background: var(--ink); color: var(--bg);
+  padding: 9px 14px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); box-shadow: var(--shadow); }
+[hidden] { display: none !important; }
+
+@media (max-width: 620px) {
+  .wrap { padding: 0 16px; }
+  .card { padding: 16px; }
+  .content { font-size: 16px; }
+  .choices { grid-template-columns: 1fr; }
+  .actions .wrap { flex-wrap: wrap; }
+  .actions .grow { display: none; }
+  .btn kbd { display: none; }
+  .btn { flex: 1 1 auto; justify-content: center; }
+  .btn.quiet { flex: 0 0 auto; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="doc" id="doc"></div>
+    <div class="pos" id="pos"></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="crumbs" id="crumbs" hidden></div>
+    <div class="tag" id="tag" hidden>Review the rewrite</div>
+    <h1 id="title"></h1>
+    <p class="brief" id="brief"></p>
+    <div class="asked" id="asked" hidden></div>
+    <div class="tabs" id="tabs" role="tablist" hidden></div>
+    <div class="card" id="card">
+      <article class="content" id="content"></article>
+    </div>
+    <div class="snaps" id="snaps" hidden></div>
+    <div class="meta"><span id="hint"></span><span id="count"></span></div>
+    <ul class="edits" id="edits" hidden></ul>
+    <input class="note" id="note" placeholder="Anything else about this section? (optional)" hidden>
+    <section class="panel" id="panel" hidden></section>
+  </div>
+</main>
+
+<footer class="actions">
+  <div class="wrap" id="actions"></div>
+</footer>
+
+<div class="pop" id="pop" hidden role="dialog" aria-label="Change the selected text">
+  <p class="quote" id="pop-quote"></p>
+  <p class="warn" id="pop-warn" hidden></p>
+  <div id="pop-form">
+    <textarea id="pop-text" placeholder="What should change here?"></textarea>
+    <div class="chips" id="pop-chips"></div>
+    <div class="row">
+      <button class="btn quiet" id="pop-cancel">Cancel</button>
+      <button class="btn primary" id="pop-add">Add change <kbd>⏎</kbd></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="box">
+    <div class="icon" id="ov-icon"></div>
+    <h2 id="ov-title"></h2>
+    <p id="ov-text"></p>
+    <p id="ov-sub"></p>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script id="prep-data" type="application/json">__PREP_DATA__</script>
+<script>
+"use strict";
+const Q = JSON.parse(document.getElementById("prep-data").textContent);
+const $ = (id) => document.getElementById(id);
+const review = Q.mode === "review";
+const QUICK = ["Shorter", "Clearer", "Remove this", "Fix grammar", "More formal", "Friendlier"];
+const S = {
+  view: review ? "changes" : "text",   // text | proposed | changes | original | strike | pdf
+  edits: [],                           // [{start, end, text, instruction}] on the base text
+  struck: new Set(),
+  panel: null,                         // null | modify | partial
+  pending: null,                       // selection waiting in the popover
+  busy: false, answered: false, closed: false,
+};
+// selections refer to the text being decided on: the original, or the proposal in review
+const base = () => (review ? Q.proposal : Q.text);
+const selectable = () => S.view === "text" || S.view === "proposed";
+const isMd = Q.format === "markdown";
+const snaps = Q.snaps || [];
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+  return n;
+}
+const clip = (s, n) => { const f = s.replace(/\s+/g, " ").trim(); return f.length > n ? f.slice(0, n - 1) + "…" : f; };
+const wordCount = (s) => (s.match(/[\p{L}\p{N}_]+/gu) || []).length;
+
+/* ---------------------------------------------------------------- header */
+function header() {
+  $("doc").replaceChildren("Prep ", el("span", {}, "· " + Q.doc_title));
+  const p = Q.position;
+  $("pos").textContent = `Section ${p.index} of ${p.total}` + (Q.sub ? ` · part ${Q.sub.index} of ${Q.sub.total}` : "");
+  $("bar").style.width = `${Math.round(((p.index - 1) / p.total) * 100)}%`;
+  if (Q.path.length) {
+    $("crumbs").hidden = false;
+    $("crumbs").textContent = Q.path.map((x) => x.title).join(" › ") + " ›";
+  }
+  $("tag").hidden = !review;
+  $("title").textContent = Q.title;
+  $("brief").textContent = Q.brief || "";
+  $("brief").hidden = !Q.brief;
+  document.title = `Prep · ${p.index}/${p.total} · ${Q.title}`;
+  if (review && Q.request) {
+    const r = Q.request, box = $("asked");
+    box.hidden = false;
+    if (r.instruction) box.append(el("div", {}, "You asked: ", el("b", {}, r.instruction)));
+    for (const e of r.edits) box.append(el("div", {}, "“" + clip(e.text, 50) + "” → ", el("b", {}, e.instruction)));
+  }
+  const views = review ? [["changes", "Changes"], ["proposed", "Proposed text"], ["original", "Original"]]
+    : snaps.length ? [["text", isMd ? "Formatted" : "Text"]] : [];
+  if (snaps.length) views.push(["pdf", "As in the PDF"]);
+  if (views.length > 1) {
+    $("tabs").hidden = false;
+    for (const [v, label] of views) {
+      $("tabs").append(el("button", { role: "tab", "data-v": v, onclick: () => setView(v) }, label));
+    }
+  }
+}
+
+function setView(v) {
+  S.view = v;
+  hidePop();
+  draw();
+}
+
+/* ---------------------------------------------------------------- content */
+// Every rendered text piece is a <span data-o="source offset">, so a selection
+// on the formatted view maps back to exact offsets in the Markdown source.
+let DECOS = [];
+
+function decorations() {
+  if (S.view === "strike") return Q.sentences.map(([s, e], i) => ({ s, e, sent: i }));
+  if (selectable()) return S.edits.map((ed, n) => ({ s: ed.start, e: ed.end, mark: n + 1 }));
+  return [];
+}
+
+function wrap(node, s, e) {
+  // put a text piece (or a figure) inside the decorations that cover [s, e)
+  let out = node;
+  for (const d of DECOS) {
+    if (d.s >= e || d.e <= s) continue;
+    if (d.mark) {
+      out = el("mark", { "data-n": d.mark, class: e >= d.e ? "last" : "" }, out);
+    } else {
+      const struck = S.struck.has(d.sent);
+      out = el("span", { class: "sent" + (struck ? " struck" : "") + (node.tagName === "FIGURE" ? " figure-sent" : ""),
+        "data-i": d.sent, role: "button", "aria-pressed": String(struck),
+        tabindex: s <= d.s ? 0 : -1 }, out);
+    }
+  }
+  return out;
+}
+
+function emit(parent, s, text) {
+  // split at decoration edges so each piece is covered by one set of them
+  const cuts = new Set([s, s + text.length]);
+  for (const d of DECOS) for (const x of [d.s, d.e]) if (x > s && x < s + text.length) cuts.add(x);
+  const pts = [...cuts].sort((a, b) => a - b);
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const a = pts[k], b = pts[k + 1];
+    parent.append(wrap(el("span", { "data-o": a }, text.slice(a - s, b - s)), a, b));
+  }
+}
+
+const RX = {
+  heading: /^(#{1,6})\s+/, item: /^(\s*)([-*+]|\d{1,3}[.)])\s+/, img: /^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/,
+  sep: /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/, rule: /^\s*(-{3,}|\*{3,}|_{3,})\s*$/, quote: /^>\s?/,
+  inline: /\\([\\`*_\[\]#|>~-])|\*\*(.+?)\*\*|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|<br\s*\/?>/g,
+};
+
+function inline(parent, src, s, e) {
+  const text = src.slice(s, e);
+  const re = new RegExp(RX.inline.source, "g");
+  let pos = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > pos) emit(parent, s + pos, text.slice(pos, m.index));
+    const at = s + m.index;
+    if (m[1] !== undefined) emit(parent, at + 1, m[1]);
+    else if (m[2] !== undefined) inline(parent.appendChild(el("strong")), src, at + 2, at + 2 + m[2].length);
+    else if (m[3] !== undefined || m[4] !== undefined) inline(parent.appendChild(el("em")), src, at + 1, at + 1 + (m[3] ?? m[4]).length);
+    else if (m[5] !== undefined) emit(parent.appendChild(el("code")), at + 1, m[5]);
+    else if (m[6] !== undefined) inline(parent.appendChild(el("a", { title: m[7] })), src, at + 1, at + 1 + m[6].length);
+    else parent.append(el("br"));
+    pos = m.index + m[0].length;
+  }
+  if (pos < text.length) emit(parent, s + pos, text.slice(pos));
+}
+
+function cells(src, s, line) {
+  // [start, end) of each cell's text in a | a | b | row, escaped pipes kept inside
+  const out = [];
+  let i = line.indexOf("|") + 1, from = i;
+  for (; i <= line.length; i++) {
+    if (i === line.length || (line[i] === "|" && line[i - 1] !== "\\")) {
+      let a = from, b = i;
+      while (a < b && /\s/.test(line[a])) a++;
+      while (b > a && /\s/.test(line[b - 1])) b--;
+      if (!(i === line.length && a === b)) out.push([s + a, s + b]);
+      from = i + 1;
+    }
+  }
+  return out;
+}
+
+function startsBlock(L, i) {
+  const t = L[i].t;
+  return RX.heading.test(t) || RX.img.test(t) || RX.item.test(t) || RX.quote.test(t) || t.startsWith("```")
+    || RX.rule.test(t) || (t.trimStart().startsWith("|") && i + 1 < L.length && RX.sep.test(L[i + 1].t));
+}
+
+function markdown(parent, src) {
+  const L = [];
+  let pos = 0;
+  for (const t of src.split("\n")) { L.push({ s: pos, t }); pos += t.length + 1; }
+  let i = 0, m;
+  while (i < L.length) {
+    const { s, t } = L[i];
+    if (!t.trim()) { i++; continue; }
+    if (t.startsWith("```")) {
+      let j = i + 1;
+      while (j < L.length && !L[j].t.startsWith("```")) j++;
+      const pre = parent.appendChild(el("pre"));
+      for (let k = i + 1; k < j; k++) emit(pre, L[k].s, L[k].t + (k + 1 < j ? "\n" : ""));
+      i = j + 1;
+    } else if ((m = t.match(RX.heading))) {
+      inline(parent.appendChild(el("div", { class: "h" + m[1].length, role: "heading", "aria-level": m[1].length })),
+        src, s + m[0].length, s + t.length);
+      i++;
+    } else if ((m = t.match(RX.img))) {
+      const name = m[2].replace(/^figures\//, "");
+      const img = el("img", { alt: m[1], src: (Q.figures || {})[name] || "" });
+      parent.append(wrap(el("figure", {}, img), s, s + t.length));
+      i++;
+    } else if (RX.rule.test(t)) {
+      parent.append(el("hr"));
+      i++;
+    } else if (t.trimStart().startsWith("|") && i + 1 < L.length && RX.sep.test(L[i + 1].t)) {
+      const table = parent.appendChild(el("table"));
+      const head = table.appendChild(el("thead")).appendChild(el("tr"));
+      for (const [a, b] of cells(src, s, t)) inline(head.appendChild(el("th")), src, a, b);
+      const body = table.appendChild(el("tbody"));
+      i += 2;
+      while (i < L.length && L[i].t.trimStart().startsWith("|")) {
+        const tr = body.appendChild(el("tr"));
+        for (const [a, b] of cells(src, L[i].s, L[i].t)) inline(tr.appendChild(el("td")), src, a, b);
+        i++;
+      }
+    } else if ((m = t.match(RX.item))) {
+      const list = parent.appendChild(el(/\d/.test(m[2]) ? "ol" : "ul"));
+      let li = null;
+      while (i < L.length && L[i].t.trim()) {
+        const mm = L[i].t.match(RX.item);
+        if (mm) {
+          li = list.appendChild(el("li", mm[1].length ? { style: `margin-left:${mm[1].length * 0.6}em` } : {}));
+          inline(li, src, L[i].s + mm[0].length, L[i].s + L[i].t.length);
+        } else if (li && !startsBlock(L, i)) {
+          li.append(el("br"));
+          const lead = L[i].t.length - L[i].t.trimStart().length;
+          inline(li, src, L[i].s + lead, L[i].s + L[i].t.length);
+        } else break;
+        i++;
+      }
+    } else if (RX.quote.test(t)) {
+      const bq = parent.appendChild(el("blockquote"));
+      while (i < L.length && RX.quote.test(L[i].t)) {
+        const mm = L[i].t.match(RX.quote);
+        inline(bq.appendChild(el("p")), src, L[i].s + mm[0].length, L[i].s + L[i].t.length);
+        i++;
+      }
+    } else {
+      const p = parent.appendChild(el("p"));
+      let first = true;
+      while (i < L.length && L[i].t.trim() && (first || !startsBlock(L, i))) {
+        if (!first) p.append(el("br"));
+        inline(p, src, L[i].s, L[i].s + L[i].t.length);
+        first = false;
+        i++;
+      }
+    }
+  }
+}
+
+function drawContent() {
+  const c = $("content");
+  c.replaceChildren();
+  $("card").hidden = S.view === "pdf";
+  $("snaps").hidden = S.view !== "pdf";
+  $("tabs").hidden = $("tabs").childElementCount < 2 || S.view === "strike";
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.v === S.view));
+  if (S.view === "pdf") {
+    $("snaps").replaceChildren(...snaps.map((x) => el("figure", {},
+      el("img", { src: x.url, alt: `Page ${x.page} of the PDF` }), el("figcaption", {}, `Page ${x.page}`))));
+    $("count").textContent = "";
+    $("hint").textContent = "This is how the section looks in the PDF. Switch back to select text.";
+    return;
+  }
+  DECOS = decorations();
+  c.className = "content" + (S.view === "changes" || !isMd ? " plain" : " md") + (selectable() ? " selectable" : "");
+  if (S.view === "changes") {
+    for (const [op, t] of Q.diff) c.append(op === "eq" ? t : el("span", { class: op }, t));
+  } else {
+    const src = S.view === "original" || S.view === "strike" ? Q.text : base();
+    if (isMd) markdown(c, src); else emit(c, 0, src);
+  }
+  const shown = S.view === "original" ? Q.text : S.view === "changes" ? Q.proposal : base();
+  $("count").textContent = `${wordCount(shown)} words`;
+  $("hint").textContent =
+    S.view === "strike" ? "Click the sentences to remove." :
+    selectable() ? "Select text to ask for a change to just that part." :
+    S.view === "changes" ? "Switch to Proposed text to select and change parts." : "";
+}
+
+function drawEdits() {
+  const list = $("edits");
+  list.replaceChildren();
+  list.hidden = S.edits.length === 0;
+  $("note").hidden = S.edits.length === 0;
+  S.edits.forEach((e, i) => list.append(el("li", {},
+    el("span", { class: "n" }, String(i + 1)),
+    el("span", {}, el("q", {}, clip(e.text, 70)), " → ", e.instruction),
+    el("button", { class: "x", title: "Remove this change", "aria-label": "Remove change " + (i + 1),
+      onclick: () => { S.edits.splice(i, 1); draw(); } }, "×"),
+  )));
+}
+
+/* ---------------------------------------------------------------- panels */
+function drawPanel() {
+  const p = $("panel");
+  p.replaceChildren();
+  p.hidden = !S.panel;
+  if (S.panel === "modify") {
+    const ta = el("textarea", { id: "instr", placeholder: "How should this section change?" });
+    ta.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) sendModify(ta.value);
+    });
+    p.append(
+      el("h2", {}, review ? "Modify the proposed text" : "Modify this section"),
+      ta,
+      el("div", { class: "chips" }, QUICK.filter((x) => x !== "Remove this").map((x) =>
+        el("button", { onclick: () => { ta.value = ta.value ? ta.value + ", " + x.toLowerCase() : x; ta.focus(); } }, x))),
+      el("p", { class: "hint" }, "Or close this and select text above to change just part of it."),
+      el("div", { class: "row" },
+        el("button", { class: "btn quiet", onclick: () => openPanel(null) }, "Cancel"),
+        el("button", { class: "btn primary", onclick: () => sendModify(ta.value) }, "Send to Claude ", el("kbd", {}, "⌘⏎"))),
+    );
+    requestAnimationFrame(() => ta.focus());
+  } else if (S.panel === "partial") {
+    const few = Q.sentences.length < 2;
+    p.append(
+      el("h2", {}, "Drop part of this section"),
+      el("div", { class: "choices" },
+        el("button", { class: "choice", disabled: few, onclick: startStrike },
+          el("b", {}, "Strike sentences"),
+          el("span", {}, few ? "There is only one sentence here." : "Click the sentences to remove. Instant, no rewrite.")),
+        el("button", { class: "choice", onclick: () => send({ action: "split" }, "Split into smaller pieces") },
+          el("b", {}, "Split into smaller pieces"),
+          el("span", {}, "Claude cuts this section into parts and asks about each one."))),
+      el("div", { class: "row" }, el("button", { class: "btn quiet", onclick: () => openPanel(null) }, "Cancel")),
+    );
+  }
+}
+
+function openPanel(name) {
+  S.panel = S.panel === name ? null : name;
+  hidePop();
+  draw();
+  if (S.panel) $("panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function startStrike() {
+  S.panel = null;
+  S.edits = [];
+  S.view = "strike";
+  draw();
+}
+
+$("content").addEventListener("click", (ev) => {
+  const t = S.view === "strike" && ev.target.closest(".sent");
+  if (t) toggleStrike(+t.dataset.i);
+});
+$("content").addEventListener("keydown", (ev) => {
+  const t = S.view === "strike" && ev.key === " " && ev.target.closest(".sent");
+  if (t) { ev.preventDefault(); toggleStrike(+t.dataset.i); }
+});
+
+function toggleStrike(i) {
+  if (S.struck.has(i)) S.struck.delete(i); else S.struck.add(i);
+  draw();
+}
+
+/* ---------------------------------------------------------------- actions */
+function button(label, key, onclick, cls) {
+  return el("button", { class: "btn " + (cls || ""), onclick, "aria-keyshortcuts": key || false, disabled: S.busy },
+    label, key ? el("kbd", {}, key) : null);
+}
+
+function drawActions() {
+  const a = $("actions");
+  a.replaceChildren();
+  const back = Q.can_go_back && S.view !== "strike" && !S.edits.length
+    ? button("‹ Back", null, () => send({ action: "back" }, "Back to the previous question"), "quiet") : null;
+  if (S.view === "strike") {
+    const n = S.struck.size;
+    a.append(el("span", { class: "hint", style: "margin:0" }, `${n} of ${Q.sentences.length} struck`), el("span", { class: "grow" }),
+      button("Cancel", null, () => { S.struck.clear(); setView("text"); }, "quiet"),
+      button(n ? `Remove ${n} sentence${n > 1 ? "s" : ""}` : "Keep all", "⏎", applyStrike, "primary"));
+    return;
+  }
+  if (S.edits.length) {
+    const n = S.edits.length;
+    a.append(el("span", { class: "grow" }),
+      button("Discard changes", null, () => { S.edits = []; draw(); }, "quiet"),
+      button(`Send ${n} change${n > 1 ? "s" : ""} to Claude`, "⏎", sendEdits, "primary"));
+    return;
+  }
+  if (back) a.append(back);
+  a.append(el("span", { class: "grow" }));
+  if (review) {
+    a.append(button("Accept", "A", () => send({ action: "accept" }, "Accept the rewrite"), "primary"),
+      button("Modify again", "M", () => openPanel("modify")),
+      button("Keep original", "O", () => send({ action: "original" }, "Keep the original")),
+      button("Drop", "D", () => send({ action: "drop" }, "Drop"), "danger"));
+  } else {
+    a.append(button("Keep as is", "K", () => send({ action: "keep" }, "Keep as is")),
+      button("Drop", "D", () => send({ action: "drop" }, "Drop"), "danger"),
+      button("Drop partly", "P", () => openPanel("partial")),
+      button("Modify", "M", () => openPanel("modify")));
+  }
+}
+
+function applyStrike() {
+  const n = S.struck.size;
+  send({ action: "partial", drop: [...S.struck].sort((x, y) => x - y) },
+    n ? `Remove ${n} sentence${n > 1 ? "s" : ""}` : "Keep as is");
+}
+
+function sendModify(text) {
+  const instruction = (text || "").trim();
+  if (!instruction) { toast("Say how it should change, or select text to change part of it."); return; }
+  send({ action: "modify", instruction, edits: [] }, "Modify: " + clip(instruction, 60));
+}
+
+function sendEdits() {
+  const note = $("note").value.trim();
+  const n = S.edits.length;
+  send({ action: "modify", instruction: note || null, edits: S.edits },
+    `Modify: ${n} change${n > 1 ? "s" : ""} sent`);
+}
+
+/* ---------------------------------------------------------------- selection */
+function sourceOffset(node, off, isEnd) {
+  // a point inside a piece maps directly; any other point snaps to the nearest piece
+  const piece = node.nodeType === 3 && node.parentElement.closest("[data-o]");
+  if (piece) return +piece.dataset.o + off;
+  const pieces = [...$("content").querySelectorAll("[data-o]")];
+  const r = document.createRange();
+  r.setStart(node, off);
+  if (isEnd) {
+    for (let k = pieces.length - 1; k >= 0; k--) {
+      if (r.comparePoint(pieces[k], pieces[k].childNodes.length) <= 0) return +pieces[k].dataset.o + pieces[k].textContent.length;
+    }
+    return 0;
+  }
+  for (const p of pieces) if (r.comparePoint(p, 0) >= 0) return +p.dataset.o;
+  return base().length;
+}
+
+function onSelect() {
+  if (!selectable() || S.busy || S.answered) return;
+  const sel = window.getSelection();
+  const c = $("content");
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  if (!c.contains(range.startContainer) || !c.contains(range.endContainer)) return;
+  const t = base();
+  let start = sourceOffset(range.startContainer, range.startOffset, false);
+  let end = sourceOffset(range.endContainer, range.endOffset, true);
+  while (start < end && /\s/.test(t[start])) start++;
+  while (end > start && /\s/.test(t[end - 1])) end--;
+  if (end <= start) return;
+  S.pending = { start, end, text: t.slice(start, end) };
+  const overlaps = S.edits.some((e) => start < e.end && e.start < end);
+  showPop(range.getBoundingClientRect(), overlaps);
+}
+
+function showPop(rect, overlaps) {
+  const pop = $("pop");
+  $("pop-quote").textContent = "“" + clip(S.pending.text, 120) + "”";
+  $("pop-warn").hidden = !overlaps;
+  $("pop-warn").textContent = "This overlaps a change you already added. Remove that one first, or select another part.";
+  $("pop-form").hidden = overlaps;
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight, m = 12;
+  let top = rect.bottom + 10;
+  if (top + h > window.innerHeight - 80) top = Math.max(m, rect.top - h - 10);
+  const left = Math.min(Math.max(m, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - m);
+  pop.style.top = top + "px";
+  pop.style.left = left + "px";
+  if (!overlaps) { $("pop-text").value = ""; requestAnimationFrame(() => $("pop-text").focus()); }
+}
+
+function hidePop() {
+  $("pop").hidden = true;
+  S.pending = null;
+}
+
+function addEdit() {
+  const instruction = $("pop-text").value.trim();
+  if (!S.pending) return;
+  if (!instruction) { $("pop-text").focus(); return; }
+  S.edits.push({ ...S.pending, instruction });
+  S.edits.sort((x, y) => x.start - y.start);
+  S.panel = null;
+  window.getSelection().removeAllRanges();
+  hidePop();
+  draw();
+}
+
+/* ---------------------------------------------------------------- sending */
+async function send(answer, label) {
+  if (S.busy || S.answered || S.closed) return;
+  S.busy = true;
+  hidePop();
+  drawActions();
+  try {
+    const r = await fetch("/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Prep-Token": Q.token },
+      body: JSON.stringify(answer),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409) return expire(j.error);
+    if (!r.ok) { toast(j.error || "Something went wrong. Try again, or continue in the agent."); return; }
+    S.answered = true;
+    finish(label);
+  } catch (err) {
+    expire();
+  } finally {
+    S.busy = false;
+    if (!S.answered && !S.closed) drawActions();
+  }
+}
+
+function finish(label) {
+  const done = () => overlay("✓", label, "There is nothing to do here… continue in the agent.", "You can close this window.");
+  if (Q.after_answer === "close") {
+    window.close();
+    setTimeout(done, 400);  // still here: the browser would not let the page close itself
+  } else {
+    done();
+  }
+}
+
+function expire(msg) {
+  if (S.answered) return;
+  S.closed = true;
+  overlay("⏱", "This question expired", msg || "Continue in the agent.", "You can close this window.");
+}
+
+function overlay(icon, title, text, sub) {
+  $("ov-icon").textContent = icon;
+  $("ov-title").textContent = title;
+  $("ov-text").textContent = text;
+  $("ov-sub").textContent = sub || "";
+  $("overlay").hidden = false;
+  hidePop();
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 4200);
+}
+
+/* ---------------------------------------------------------------- wiring */
+function draw() {
+  drawContent();
+  drawEdits();
+  drawPanel();
+  drawActions();
+}
+
+$("content").addEventListener("mouseup", () => setTimeout(onSelect, 0));
+$("content").addEventListener("keyup", (ev) => { if (ev.shiftKey) onSelect(); });
+$("pop-add").addEventListener("click", addEdit);
+$("pop-cancel").addEventListener("click", () => { window.getSelection().removeAllRanges(); hidePop(); });
+$("pop-text").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); addEdit(); }
+  if (ev.key === "Escape") hidePop();
+});
+for (const q of QUICK) {
+  $("pop-chips").append(el("button", { onclick: () => { $("pop-text").value = q; addEdit(); } }, q));
+}
+document.addEventListener("mousedown", (ev) => {
+  if (!$("pop").hidden && !$("pop").contains(ev.target) && !$("content").contains(ev.target)) hidePop();
+});
+document.addEventListener("keydown", (ev) => {
+  if (S.answered || S.closed || S.busy || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const typing = /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "");
+  if (ev.key === "Escape") {
+    if (!$("pop").hidden) hidePop();
+    else if (S.panel) openPanel(null);
+    else if (S.view === "strike") { S.struck.clear(); setView("text"); }
+    return;
+  }
+  if (typing || !$("pop").hidden) return;
+  const k = ev.key.toLowerCase();
+  if (S.view === "strike") { if (ev.key === "Enter") applyStrike(); return; }
+  if (S.edits.length) { if (ev.key === "Enter") sendEdits(); return; }
+  if (ev.key === "ArrowLeft" && Q.can_go_back) return send({ action: "back" }, "Back to the previous question");
+  const map = review
+    ? { a: () => send({ action: "accept" }, "Accept the rewrite"), m: () => openPanel("modify"),
+        o: () => send({ action: "original" }, "Keep the original"), d: () => send({ action: "drop" }, "Drop") }
+    : { k: () => send({ action: "keep" }, "Keep as is"), d: () => send({ action: "drop" }, "Drop"),
+        p: () => openPanel("partial"), m: () => openPanel("modify") };
+  if (map[k]) { ev.preventDefault(); map[k](); }
+});
+window.addEventListener("pagehide", () => {
+  if (!S.answered && !S.closed) navigator.sendBeacon("/closed", new Blob([Q.token], { type: "text/plain" }));
+});
+if (Q.expires_at) { // no expiry when prep waits as long as the window is open
+  const left = Q.expires_at - Date.now();
+  if (left > 0) setTimeout(() => expire(), left); else expire();
+}
+
+header();
+draw();
+</script>
+</body>
+</html>

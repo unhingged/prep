@@ -1,0 +1,11 @@
+{
+  "name": "prep",
+  "displayName": "Prep",
+  "version": "0.1.0",
+  "description": "Review a document, email or any text part by part in its own window: turn parts off, comment on whole parts or selected words, and Claude reworks only what you marked. The result comes back in the input's own format.",
+  "author": {
+    "name": "unhingged"
+  },
+  "license": "MIT",
+  "keywords": ["documents", "email", "pdf", "docx", "review", "editing", "mcp-app"]
+}
